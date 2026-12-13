@@ -1,6 +1,6 @@
 // 사진: 시연용 가짜 사진(물건만, 얼굴 없음), 올린 사진 줄이기, 모자이크 판, 가위로 자른 스티커.
 // 진짜 물건 사진이 생기면 img/seed/01.jpg~12.jpg 로 넣고 SEED_FILES = true 로 바꾼다.
-const SEED_FILES = false;
+const SEED_FILES = true;   // 2026-12-15 Gemini로 뽑은 물건 사진 12장(얼굴·손·글자 없음)
 const cache = new Map();
 
 // 0~100 좌표 다각형으로 그린 물건 12개. [색, x1,y1, x2,y2, ...]
@@ -46,7 +46,7 @@ export function photoSrc(p) {
   const v = p.photoUrl || p.photo;
   if (!v || !v.startsWith('seed:')) return v;
   const n = +v.slice(5);
-  if (SEED_FILES) return `img/seed/${String((n % 12) + 1).padStart(2, '0')}.jpg`;
+  if (SEED_FILES) return new URL(`../img/seed/${String((n % 12) + 1).padStart(2, '0')}.jpg`, import.meta.url).href;   // 어느 경로(tools/ 등)에서 불러도 맞게
   if (!cache.has(n)) cache.set(n, drawFake(n));
   return cache.get(n);
 }

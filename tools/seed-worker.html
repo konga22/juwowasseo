@@ -3,8 +3,13 @@
 <script type="module">
 import { slot } from '../js/slot.js';   // 가장 먼저: 저장 칸 나누기
 import * as st from '../js/store.js';
-import { photoSrc, scissorSticker } from '../js/photos.js';
+import { photoSrc, scissorSticker, loadImage } from '../js/photos.js';
 const reply = (m) => parent.postMessage(m, location.origin);
+// 사진 파일 → 900px JPG 데이터(앱에서 올린 사진과 같은 크기)
+async function toData(src) {
+  const im = await loadImage(src), S = Math.min(900, im.naturalWidth), c = document.createElement('canvas'); c.width = c.height = S;
+  c.getContext('2d').drawImage(im, 0, 0, S, S); return c.toDataURL('image/jpeg', .82);
+}
 await st.init({});
 addEventListener('message', async (e) => {
   if (e.origin !== location.origin || !e.data?.cmd) return;
@@ -16,7 +21,8 @@ addEventListener('message', async (e) => {
     if (cmd === 'create') r = await st.createBottle(a.nick);
     if (cmd === 'put') {
       if (!await st.loadBottle(a.code)) throw new Error('병을 못 찾았어요: ' + a.code);
-      let photo = photoSrc({ photo: 'seed:' + a.n });          // 시연용 물건 그림(얼굴 없음)
+      let photo = photoSrc({ photo: 'seed:' + a.n });          // 시연용 물건 사진(img/seed) — 올리려면 사진 데이터로 바꾼다
+      if (!photo.startsWith('data:')) photo = await toData(photo);
       if (a.sticker) photo = await scissorSticker(photo);
       const res = await st.put(a.code, { photo, comment: a.comment, anon: a.anon, secret: a.secret, sticker: a.sticker, fromNick: a.from });
       r = { id: res.piece.id, filled: res.filled };
