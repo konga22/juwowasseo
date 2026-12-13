@@ -24,8 +24,10 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('webgl');
   } catch (e) { return mountFlat(box, { pieces, guest, onPick }); }
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
-  let dpr = Math.min(devicePixelRatio || 1, 2);
+  // 약한 폰(메모리 4GB 이하 또는 코어 4개 이하)은 처음부터 픽셀비 1.5까지만. 픽셀비 2 이상이면 계단이 안 보여 안티에일리어싱을 끈다
+  const weak = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+  let dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2);
+  const renderer = new THREE.WebGLRenderer({ antialias: dpr < 2, alpha: false, powerPreference: 'low-power' });
   renderer.setPixelRatio(dpr);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(css('--bg'));
@@ -58,7 +60,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   function makePiece(p, i, latest) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // 앞면은 조명 없이 사진 색 그대로(읽히게)
     const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PD), [edgeMat, edgeMat, edgeMat, edgeMat, mat, paper]);
-    m.userData = { id: p.id, slot: i, latest };
+    m.userData = { id: p.id, slot: i, latest, p };
     place(m, i, latest);
     const toTex = (cv) => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex; };
     const face = () => paintPolaroid(p, { guest: typeof guest === "function" ? guest(p) : guest, latest, w: 384 }).then(toTex);
@@ -79,6 +81,13 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
 
   // 크기 맞추기
   box.innerHTML = ''; box.appendChild(renderer.domElement);
+  // 저사양 폰에서 GPU가 컨텍스트를 거둬 가면 납작한 병으로 바꾼다(이후 넣기·마개도 납작한 쪽으로)
+  let flat = null;
+  renderer.domElement.addEventListener('webglcontextlost', async (e) => {
+    e.preventDefault(); if (flat) return;
+    const all = meshes.map((m) => pieces.find((p) => p.id === m.userData.id) || m.userData.p).filter(Boolean);
+    dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick });
+  });
   function fit() {
     const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -95,7 +104,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   function loop(t) {
     raf = 0;
     const dt = lastT ? t - lastT : 16; lastT = t;
-    if (dt > 50 && ++slow > 20 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); edges.visible = false; fit(); } // 버벅이면 화질 낮춤
+    if (dt > 50 && dt < 1000) { if (++slow > 12 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); edges.visible = false; fit(); } } else if (dt < 34) slow = 0; // 연달아 버벅이면 화질 낮춤
     if (!dragging && Math.abs(vel) > .0004) { root.rotation.y += vel * dt; vel *= Math.pow(.93, dt / 16); }
     for (let i = anims.length - 1; i >= 0; i--) if (anims[i](t)) anims.splice(i, 1);
     renderer.render(scene, camera);
@@ -147,7 +156,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   });
   const up = (e) => {
     if (!dragging) return; dragging = false;
-    if (performance.now() - lt > 90) vel = 0;
+    if (performance.now() - lt > 90 || reduced()) vel = 0;  // 동작 줄이기면 손을 떼는 순간 멈춘다(관성 없음)
     if (moved < 8 && performance.now() - t0 < 400 && onPick) {
       const r = el.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(v2, camera); const hit = ray.intersectObjects(meshes)[0];
@@ -166,7 +175,9 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   if (fm) flip(fm);
 
   // 조각 넣기: 병 입구 위에서 툭 떨어져 한 번 튀고 멈춤(380 + 220 + 140ms)
-  function drop(p, { onLand } = {}) {
+  function drop(p, o = {}) {
+    if (flat) return flat.drop(p, o);
+    const { onLand } = o;
     const old = meshes.find((m) => m.userData.latest);
     if (old) { old.userData.latest = false; const s0 = performance.now(); anims.push((t) => { const k = Math.min((t - s0) / 200, 1); old.scale.setScalar(1.3 - .3 * k); return k >= 1; }); }
     const i = meshes.length % 12;
@@ -199,13 +210,14 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     anims.push((t) => { const k = Math.min((t - s0) / 300, 1); root.rotation.z = amp * Math.sin(k * Math.PI * 2.5) * (1 - k) * (1 - k); if (k >= 1) root.rotation.z = 0; return k >= 1; });
   }
   function closeLid(after) {
+    if (flat) return flat.closeLid(after);
     cork.visible = true; fit();
     if (reduced()) { after?.(); wake(); return; }
     const s0 = performance.now(); cork.position.y = 4.2;
     anims.push((t) => { const k = Math.min((t - s0) / 420, 1); cork.position.y = 4.2 - 1.2 * k * k; if (k >= 1) { navigator.vibrate?.(18); knock(.03); after?.(); return true; } return false; });
     wake();
   }
-  function dispose() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); }); }
+  function dispose() { cancelAnimationFrame(raf); raf = -1; ro.disconnect(); renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); }); }
   return { drop, closeLid, dispose, count: () => meshes.length };
 }
 
@@ -214,7 +226,7 @@ async function mountFlat(box, { pieces, guest, onPick }) {
   box.innerHTML = '<div style="position:absolute;inset:8% 14%;background:#E6F0EC;clip-path:polygon(32% 0,68% 0,68% 9%,100% 20%,100% 100%,0 100%,0 20%,32% 9%);display:grid;grid-template-columns:repeat(3,1fr);align-content:end;gap:6px;padding:20% 8% 8%"></div>';
   const g = box.firstChild;
   for (const p of pieces.slice(-12)) {
-    const cv = await paintPolaroid(p, { guest: typeof guest === 'function' ? guest(p) : guest, w: 128 }); cv.style.width = '100%'; cv.style.transform = `rotate(${(Math.random() - .5) * 10}deg)`;
+    const cv = await paintPolaroid(p, { guest: typeof guest === 'function' ? guest(p) : guest, w: 128 }); cv.style.cssText = 'position:static;width:100%;height:auto'; cv.style.transform = `rotate(${(Math.random() - .5) * 10}deg)`;
     cv.onclick = () => onPick?.(p.id); g.appendChild(cv);
   }
   return { drop: (p, o) => { mountFlat(box, { pieces: [...pieces, p], guest, onPick }); o?.onLand?.(); }, closeLid: (f) => f?.(), dispose() {}, count: () => pieces.length };
