@@ -143,10 +143,10 @@ export async function fullRoute(view, jarId) {
     <div class="info">
       <h1>${esc(iga(who || '누군가'))} 채워 준 한 병</h1>
       <div class="rows">
-        <div><span>이 병을 본 횟수</span><b>${info.total}번</b></div>
+        ${info.total ? `<div><span>이 병을 본 횟수</span><b>${info.total}번</b></div>` : ''}
         ${info.rows.map((r) => `<div><span>${r.nick ? esc(r.nick) : '○○○'} ${r.count}번</span>${r.nick ? '' : `<button data-k="${esc(r.key)}">${enough ? `${st.UNLOCK_COST}P로 보기` : '광고 보고 보기'}</button>`}</div>`).join('')}
         ${info.link ? `<div><span>링크로 구경한 사람 ${info.link}번</span></div>` : ''}
-        ${!info.total ? '<div><span class="sub">아직 이 병을 본 사람이 없어요</span></div>' : ''}
+        ${!info.total ? '<div><span class="sub">아직 우리끼리만 아는 병이에요</span></div>' : ''}
       </div>
     </div>
     <div class="foot"><button class="big" id="card">9:16 저장</button></div>

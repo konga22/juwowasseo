@@ -43,7 +43,7 @@ export async function sendRoute(view, code, mine, skipLoad) {
       <div class="seg" id="who"><button class="on" data-v="0">실명</button><button data-v="1">익명</button></div>
       <div class="seg" id="vis"><button class="on" data-v="0">전체 공개</button><button data-v="1">둘만 보기</button></div>
     </div>
-    <div id="namebox" style="padding:4px 48px 0" ${me ? 'hidden' : ''}><input class="field" id="nm" maxlength="8" placeholder="내 이름 (익명이면 숨겨져요)" style="font-size:17px;height:42px;text-align:center"></div>
+    <div id="namebox" style="padding:4px 48px 0" ${me ? 'hidden' : ''}><input class="field" id="nm" maxlength="8" placeholder="내 이름 (친구가 아는 이름)" style="font-size:17px;height:42px;text-align:center"></div>
     <p class="err" id="err"></p>
     <div style="flex:1"></div>
     <div class="foot"><button class="big" id="put" disabled>${invite ? '유리병에 쏙 넣기' : `${esc(b.owner)} 병에 넣기`}</button></div>
@@ -74,6 +74,8 @@ export async function sendRoute(view, code, mine, skipLoad) {
     view.querySelectorAll(`#${id} button`).forEach((y) => y.classList.toggle('on', y === x)); f[key] = x.dataset.v === '1';
       }));
   seg('who', 'anon'); seg('vis', 'secret');
+  // 익명이면 이름 칸을 '열면 보일 이름이나 힌트'로 바꿔 부담을 덜어 준다
+  view.querySelectorAll('#who button').forEach((x) => x.addEventListener('click', () => { const nm = $('#nm'); if (nm) nm.placeholder = f.anon ? '열면 보일 이름·힌트 (옆반 ㄱㅁ)' : '내 이름 (친구가 아는 이름)'; err(); }));
   $('#cm').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
   let busy = false;
@@ -81,7 +83,7 @@ export async function sendRoute(view, code, mine, skipLoad) {
     err();
     if (!f.photo) return err('사진을 먼저 넣어 주세요');
     const nick = me?.nick || $('#nm').value.trim();
-    if (!nick) { $('#nm').focus(); return err(f.anon ? '익명이어도 이름은 적어 주세요(병 주인이 언락할 때만 보여요)' : '이름을 적어 주세요'); }
+    if (!nick) { $('#nm').focus(); return err(f.anon ? '익명이어도 이름이나 힌트는 적어 주세요(병 주인이 열 때만 보여요)' : '이름을 적어 주세요'); }
     if (busy) return; busy = true;   // 두 번 눌러도 한 장만
     const btn = $('#put'), label = btn.textContent; btn.disabled = true; btn.textContent = '넣는 중…';
     let res;
@@ -109,7 +111,7 @@ async function dropScene(view, b, res, { invite }) {
   const done = () => {
     const pt = res.gained ? `포인트 <b>${res.gained}개</b> 받았어요. ` : '';
     af.innerHTML = invite && !me
-      ? `<p>${pt}${esc(b.owner)}도 네 생각나는 거 주워다 줄래?</p><button class="big" id="mk">내 유리병 만들기</button>`
+      ? `<p>${pt}${res.gained ? '내 병에 익명 조각이 오면 누가 보냈는지 열 때 써요.<br>' : ''}${esc(b.owner)}도 네 생각나는 거 주워다 줄래?</p><button class="big" id="mk">내 유리병 만들기</button>`
       : `<p>${pt}${esc(b.owner)}한테 알려 줄까요?</p><button class="big" id="tell">알려 주기</button><div class="foot" style="padding:6px 0 0"><a class="link" href="#/">${me ? '내 병으로' : '처음으로'}</a></div>`;
     af.classList.add('on');
     af.querySelector('#mk')?.addEventListener('click', () => go('#/start'));
