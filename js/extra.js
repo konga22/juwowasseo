@@ -1,5 +1,5 @@
 import * as st from './store.js';
-import { paintPolaroid, fonts } from './polaroid.js';
+import { paintPolaroid, fonts, fontsFor } from './polaroid.js';
 import { photoSrc } from './photos.js';
 import { iga, esc, go, toast, ICON, copy, linkOf } from './ui.js';
 
@@ -52,10 +52,11 @@ async function drawCard(b, jar) {
   x.fillStyle = '#FAF7F2'; x.fillRect(0, 0, W, H);
   const who = st.filledBy(jar);
   const [t1, t2] = jar.full ? [iga(who || '누군가'), '채워 준 한 병'] : ['친구가 나 생각난다고', '주워 온 것들'];
+  await Promise.all([fontsFor('72px Jua', t1 + t2 + '주워왔어'), fontsFor('44px "Gowun Dodum"', '(근데 0123456789개는 모자이크임)' + linkOf(b.code))]);
   x.fillStyle = '#2B2326'; x.textAlign = 'center'; x.font = '72px Jua';
   x.fillText(t1, W / 2, 320); x.fillText(t2, W / 2, 412);
-  // 각진 병(납작하게 그린 로우폴리): 높이 약 62%
-  const top = 470, bot = 1640, L = 150, R = 930, nk = 330, nk2 = 750;
+  // 각진 병(납작하게 그린 로우폴리). 스토리 위아래 약 250px은 인스타 글자·답장 칸이 덮어서 그 사이에 둔다
+  const top = 470, bot = 1430, L = 150, R = 930, nk = 330, nk2 = 750;
   const poly = (pts, fill) => { x.beginPath(); pts.forEach(([a, z], i) => (i ? x.lineTo(a, z) : x.moveTo(a, z))); x.closePath(); x.fillStyle = fill; x.fill(); };
   poly([[nk, top + 60], [nk2, top + 60], [nk2, top + 150], [R, top + 290], [R, bot], [L, bot], [L, top + 290], [nk, top + 150]], '#E6F0EC');
   poly([[540, top + 60], [nk2, top + 60], [nk2, top + 150], [R, top + 290], [R, bot], [610, bot], [600, top + 290], [540, top + 150]], '#DCE8E3');
@@ -64,10 +65,13 @@ async function drawCard(b, jar) {
   x.beginPath(); x.moveTo(L, top + 290); x.lineTo(R, top + 290); x.moveTo(600, top + 290); x.lineTo(610, bot); x.stroke();
   if (jar.full) poly([[nk - 20, top], [nk2 + 20, top], [nk2 + 6, top + 64], [nk - 6, top + 64]], '#D8B48A');
   // 조각: 아래에서 위로 쌓인 폴라로이드(제3자에게 보이는 그대로: 둘만 보기는 모자이크)
-  const ps = jar.pieces.slice(-12), pw = 196, phh = pw * 1.25;
-  for (let i = 0; i < ps.length; i++) {
-    const row = Math.floor(i / 3), col = i % 3;
-    const cx = 335 + col * 205 + (row % 2 ? 30 : -15), cy = bot - 170 - row * 205;
+  // 조각이 적을수록 크게, 병 몸통 가운데에 아래부터 쌓는다
+  const ps = jar.pieces.slice(-12), n = ps.length;
+  const pw = n === 1 ? 380 : n === 2 ? 310 : n <= 4 ? 270 : n <= 6 ? 230 : n <= 8 ? 200 : 172, phh = pw * 1.25;
+  const cols = n === 1 ? 1 : n <= 4 ? 2 : 3, gx = pw * 1.04, gy = phh * .74;
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, n - row * cols);
+    const cx = (L + R) / 2 + (col - (inRow - 1) / 2) * gx + (row % 2 ? 18 : -12), cy = bot - phh / 2 - 30 - row * gy;
     const cv = await paintPolaroid(ps[i], { guest: true, w: 256, latest: i === ps.length - 1 });
     x.save(); x.translate(cx, cy); x.rotate(Math.sin(i * 7.3) * .2);
     x.shadowColor = 'rgba(43,35,38,.18)'; x.shadowBlur = 10; x.shadowOffsetY = 4;
@@ -75,14 +79,14 @@ async function drawCard(b, jar) {
   }
   const sec = ps.filter((p) => p.secret).length;
   x.fillStyle = '#7A6E70'; x.font = '44px "Gowun Dodum"'; x.textAlign = 'center';
-  if (sec) x.fillText(`(근데 ${sec}개는 모자이크임)`, W / 2, bot + 70);
-  // 아래 280px: 앱 이름 + 짧은 주소 + QR
+  if (sec) x.fillText(`(근데 ${sec}개는 모자이크임)`, W / 2, bot + 62);
+  // 병 아래: 앱 이름 + 짧은 주소 + QR(맨 아래 270px은 비워 둔다)
   const link = linkOf(b.code);
-  x.textAlign = 'left'; x.fillStyle = '#D94E73'; x.font = '60px Jua'; x.fillText('주워왔어', 90, H - 150);
-  x.fillStyle = '#7A6E70'; x.font = '34px "Gowun Dodum"'; x.fillText(link.replace(/^https?:\/\//, '').slice(0, 34), 90, H - 92);
+  x.textAlign = 'left'; x.fillStyle = '#D94E73'; x.font = '60px Jua'; x.fillText('주워왔어', 90, 1590);
+  x.fillStyle = '#7A6E70'; x.font = '34px "Gowun Dodum"'; x.fillText(link.replace(/^https?:\/\//, '').slice(0, 34), 90, 1642);
   try {
     const q = window.qrcode(0, 'M'); q.addData(link); q.make();
-    const n = q.getModuleCount(), s = 160 / n, qx = W - 90 - 160, qy = H - 250;
+    const n = q.getModuleCount(), s = 160 / n, qx = W - 90 - 160, qy = 1490;
     x.fillStyle = '#2B2326';
     for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(qx + k * s, qy + r * s, Math.ceil(s), Math.ceil(s));
   } catch {}

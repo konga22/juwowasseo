@@ -14,6 +14,8 @@ export function fonts() {
   if (!fontsReady) fontsReady = Promise.all([document.fonts.load('28px "Nanum Pen Script"'), document.fonts.load('20px Jua')]).catch(() => {});
   return fontsReady;
 }
+// 구글 폰트는 한글을 글자 묶음별로 나눠 받는다. 캔버스에 그리기 전에 그 글자가 든 묶음을 받아 둔다
+export function fontsFor(font, text) { return document.fonts.load(font, text || '가').catch(() => {}); }
 
 // guest: 제3자 보기(둘만 보기 조각은 모자이크 + 코멘트 가림)
 export async function paintPolaroid(p, { guest = false, w = 256, latest = false } = {}) {
@@ -41,6 +43,7 @@ export async function paintPolaroid(p, { guest = false, w = 256, latest = false 
   // 코멘트: 아래 여백에 손글씨
   x.fillStyle = '#2B2326'; x.textAlign = 'center'; x.textBaseline = 'middle';
   const text = hide ? '· · ·' : p.comment || '';
+  await fontsFor(`${Math.round(w * .115)}px "Nanum Pen Script"`, text);
   let fs = w * .115; x.font = `${fs}px "Nanum Pen Script"`;
   while (x.measureText(text).width > w - pad * 2 && fs > w * .07) { fs -= 1; x.font = `${fs}px "Nanum Pen Script"`; }
   x.fillText(text, w / 2, pad + ph + (h - pad - ph) / 2 + 1, w - pad * 2);
@@ -59,7 +62,7 @@ function lock(x, cx, cy, s) {
 
 // 아직 안 연 익명 조각의 뒷면: 로즈 핑크 봉인 + 큰 ?, 아래 여백엔 '누군가'
 export async function paintSeal({ w = 256 } = {}) {
-  await fonts();
+  await Promise.all([fonts(), fontsFor('20px Jua', '?'), fontsFor('28px "Nanum Pen Script"', '누군가')]);
   const h = Math.round(w * 1.25), pad = Math.round(w * .0625), ph = w - pad * 2;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
