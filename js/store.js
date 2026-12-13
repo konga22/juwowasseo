@@ -35,7 +35,7 @@ function seed() {
         p(8, '도윤', '이 표정 너잖아', { ago: 7, secret: true }),
         p(9, '민수', '카페에 있길래', { ago: 5 }),
         p(10, '서연', '너 주려고 찍음', { ago: 3, anon: true }),
-        p(11, '하은', '생일 미리 축하', { ago: 1, sticker: true }),
+        p(11, '하은', '생일 미리 축하', { ago: 1, sticker: true, secret: true }),
       ] },
     ],
     // 다 찬 병 열람 기록(진짜 기록만 언락으로 보인다)
@@ -81,6 +81,34 @@ function saveRemote() { try { localStorage.setItem(RKEY, JSON.stringify({ me: S.
 export const me = () => (S.me && S.me.code ? S.me : null);
 export const bottle = (code) => S.bottles[code] || null;
 export const currentJar = (b) => b.jars.find((j) => !j.full) || { id: 'new', full: false, pieces: [] };
+// 열린 병에 다른 폰이 넣은 새 조각을 4초마다 확인한다(서버 모드, 화면이 보일 때만).
+// 발표 때 교수님 폰이 보낸 조각이 발표자 폰·학생 폰에 그 자리에서 떨어지게. 병이 닫혀 바뀌면 onJarChange
+export function watch(code, jar, onNew, onJarChange) {
+  if (mode !== 'remote') return () => {};
+  const known = new Set(jar.pieces.map((p) => p.id)); let busy = false;
+  const tick = async () => {
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const b = await loadBottle(code); if (!b) return;
+      // 보던 병이 방금 12장으로 닫혔으면 그 병의 새 조각을 넘기고 닫힘 연출을 맡긴다
+      const was = jar.id !== 'new' && b.jars.find((j) => j.id === jar.id);
+      const cj = was && was.full ? was : currentJar(b);
+      // 제3자에게는 다 찬 병이 오지 않는다: 보던 병이 사라졌으면 닫혔다는 뜻
+      if (cj.id !== jar.id && jar.id !== 'new') { stop(); return onJarChange?.(was ? 'changed' : 'closed'); }
+      const fresh = cj.pieces.filter((p) => !known.has(p.id));
+      if (!fresh.length) return cj.full ? onJarChange?.() : undefined;
+      fresh.forEach((p) => known.add(p.id)); jar.id = cj.id;
+      await resolvePhotos(fresh); onNew(fresh, cj.full ? { filledBy: filledBy(cj) } : null);
+      if (cj.full) stop();
+    } catch (e) { console.warn(e); } finally { busy = false; }
+  };
+  const t = setInterval(tick, 4000);
+  // 두 폰 시연 화면에서 R 키(또는 버튼)를 누르면 바로 확인
+  const now = (e) => { if (e.data === 'juwo:check' && e.origin === location.origin) tick(); };
+  addEventListener('message', now);
+  const stop = () => { clearInterval(t); removeEventListener('message', now); };
+  return stop;
+}
 export const fullJars = (b) => b.jars.filter((j) => j.full);
 export const visited = () => S.visited.map((c) => S.bottles[c]).filter(Boolean);
 export function piece(id) {

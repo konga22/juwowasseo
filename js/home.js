@@ -1,6 +1,6 @@
 import * as st from './store.js';
 import { mountJar } from './jar3d.js';
-import { esc, go, toast, onLeave, ICON, share, copy, linkOf } from './ui.js';
+import { esc, go, toast, onLeave, ICON, share, copy, linkOf, render, dropIncoming } from './ui.js';
 import { photoSrc } from './photos.js';
 import { seenTut } from './tut.js';
 
@@ -79,8 +79,11 @@ export async function homeRoute(view, q) {
       if (!box.isConnected) return a.dispose();
       if (jar.pieces.length > 1 && firstTime) { box.insertAdjacentHTML('beforeend', '<div class="hint">옆으로 밀면 병이 돌아요</div>'); localStorage.setItem('juwo.nudged', '1'); }
       if (!jar.pieces.length) box.insertAdjacentHTML('beforeend', '<div class="hint" style="bottom:40%">아직 비어 있어요</div>');
+      // 다른 폰이 넣은 조각은 그 자리에서 톡 떨어진다
+      stop = st.watch(me.code, jar, (ps, full) => dropIncoming(box, a, jar, ps, full), () => render());
     });
-    onLeave(() => api?.dispose());
+    let stop = null;
+    onLeave(() => { stop?.(); api?.dispose(); });
   }
 }
 

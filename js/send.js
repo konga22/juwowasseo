@@ -1,7 +1,7 @@
 import * as st from './store.js';
 import { mountJar } from './jar3d.js';
 import { fromFile, scissorSticker } from './photos.js';
-import { iga, esc, go, toast, onLeave, ICON, share, linkOf } from './ui.js';
+import { iga, esc, go, toast, onLeave, ICON, share, linkOf, render, dropIncoming } from './ui.js';
 
 // 내가 보낼 친구 병 고르기(링크로 들어가 본 병)
 export function pickRoute(view) {
@@ -149,5 +149,14 @@ export async function seeRoute(view, code) {
     if (p.secret) { const n = st.mode === 'remote' ? st.from(p) : (!p.anon && st.consent(p) ? p._from : null); return toast(n ? `${n}·${b.owner} 둘만 보기 🔒` : '둘만 아는 비밀이에요 🔒'); }
     toast(p.comment || '말 없이 주워 온 조각');
   } });
-  onLeave(() => api.dispose());
+  // 발표 장면: 다른 폰이 넣은 조각이 제3자 화면에도 그 자리에서 떨어진다(둘만 보기는 모자이크로)
+  const stop = st.watch(code, jar, (ps, full) => dropIncoming(box, api, jar, ps, full), (why) => {
+    if (why !== 'closed' || !box.isConnected) return render();
+    api.closeLid(() => {   // 12장째는 주인만 보지만, 병이 닫히는 순간은 함께 본다
+      if (!box.isConnected) return;
+      box.insertAdjacentHTML('beforeend', '<div class="label">한 병이 다 찼어요</div>');
+      setTimeout(() => { if (box.isConnected) render(); }, 2600);
+    });
+  });
+  onLeave(() => { stop(); api.dispose(); });
 }

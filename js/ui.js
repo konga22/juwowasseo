@@ -44,3 +44,20 @@ function fallbackCopy(s) { const t = document.createElement('textarea'); t.value
 export const linkOf = (code) => `${location.origin}${location.pathname}#/b/${code}`;
 // 이름 + 이/가 (받침 있으면 '이': 하은이 채워 준, 민수가 채워 준)
 export function iga(name) { const c = String(name || '').trim().slice(-1).charCodeAt(0); return name + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이' : '가'); }
+
+// 다른 폰이 넣은 조각을 열린 병에 차례로 떨어뜨린다. 12장째로 닫혔으면 마개를 닫고 이름표를 띄운 뒤 다시 그린다
+export function dropIncoming(box, api, jar, ps, full) {
+  ps.forEach((p, k) => setTimeout(() => {
+    if (!box.isConnected) return;
+    box.querySelector('.hint')?.remove(); jar.pieces.push(p);
+    const last = k === ps.length - 1;
+    api.drop(p, { onLand: () => {
+      if (!last || !full) return;
+      api.closeLid(() => {
+        if (!box.isConnected) return;
+        box.insertAdjacentHTML('beforeend', `<div class="label">${esc(iga(full.filledBy || '누군가'))} 채워 준 한 병</div>`);
+        setTimeout(() => { if (box.isConnected) render(); }, 2600);
+      });
+    } });
+  }, k * 900));
+}
