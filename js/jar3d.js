@@ -22,7 +22,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     THREE = await import('three');
     const t = document.createElement('canvas');
     if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('webgl');
-  } catch (e) { return mountFlat(box, { pieces, guest, onPick }); }
+  } catch (e) { return mountFlat(box, { pieces, guest, onPick, sealed, flipId, onFlipped }); }
 
   // 약한 폰(메모리 4GB 이하 또는 코어 4개 이하)은 처음부터 픽셀비 1.5까지만. 픽셀비 2 이상이면 계단이 안 보여 안티에일리어싱을 끈다
   const weak = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
@@ -57,6 +57,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   const paper = new THREE.MeshLambertMaterial({ color: 0xFBF8F3 });
   const edgeMat = new THREE.MeshLambertMaterial({ color: 0xEDE6DC });
   const meshes = [];
+  let sealedN = 0;   // 봉인 조각 수: 5번째부터는 조용한 무늬로
   function makePiece(p, i, latest) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // 앞면은 조명 없이 사진 색 그대로(읽히게)
     const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PD), [edgeMat, edgeMat, edgeMat, edgeMat, mat, paper]);
@@ -66,7 +67,8 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     const face = () => paintPolaroid(p, { guest: typeof guest === "function" ? guest(p) : guest, latest, w: 384 }).then(toTex);
     const isFlip = p.id === flipId;
     if (isFlip || sealed?.(p)) {  // 안 연 익명 조각은 뒷면(봉인)을 보인다
-      m.userData.ready = paintSeal({ w: 384 }).then((cv) => { mat.map = toTex(cv); mat.needsUpdate = true; wake(); });
+      const quiet = ++sealedN > 4;
+      m.userData.ready = paintSeal({ w: 384, quiet }).then((cv) => { mat.map = toTex(cv); mat.needsUpdate = true; wake(); });
       if (isFlip) m.userData.face = face();
     } else {
       m.userData.ready = face().then((tex) => { mat.map = tex; mat.needsUpdate = true; wake(); });
@@ -86,7 +88,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   renderer.domElement.addEventListener('webglcontextlost', async (e) => {
     e.preventDefault(); if (flat) return;
     const all = meshes.map((m) => pieces.find((p) => p.id === m.userData.id) || m.userData.p).filter(Boolean);
-    dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick });
+    dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick, sealed: (p) => sealed?.(p) && p.id !== flipId });
   });
   function fit() {
     const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
@@ -222,12 +224,14 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
 }
 
 // WebGL이 안 되는 폰: 각진 병 모양 칸 안에 조각을 납작하게 늘어놓는다
-async function mountFlat(box, { pieces, guest, onPick }) {
+async function mountFlat(box, { pieces, guest, onPick, sealed, flipId, onFlipped }) {
   box.innerHTML = '<div style="position:absolute;inset:8% 14%;background:#E6F0EC;clip-path:polygon(32% 0,68% 0,68% 9%,100% 20%,100% 100%,0 100%,0 20%,32% 9%);display:grid;grid-template-columns:repeat(3,1fr);align-content:end;gap:6px;padding:20% 8% 8%"></div>';
   const g = box.firstChild;
+  let n = 0;
   for (const p of pieces.slice(-12)) {
-    const cv = await paintPolaroid(p, { guest: typeof guest === 'function' ? guest(p) : guest, w: 128 }); cv.style.cssText = 'position:static;width:100%;height:auto'; cv.style.transform = `rotate(${(Math.random() - .5) * 10}deg)`;
+    const cv = sealed?.(p) ? await paintSeal({ w: 128, quiet: ++n > 4 }) : await paintPolaroid(p, { guest: typeof guest === 'function' ? guest(p) : guest, w: 128 }); cv.style.cssText = 'position:static;width:100%;height:auto'; cv.style.transform = `rotate(${(Math.random() - .5) * 10}deg)`;
     cv.onclick = () => onPick?.(p.id); g.appendChild(cv);
   }
-  return { drop: (p, o) => { mountFlat(box, { pieces: [...pieces, p], guest, onPick }); o?.onLand?.(); }, closeLid: (f) => f?.(), dispose() {}, count: () => pieces.length };
+  if (flipId) setTimeout(() => onFlipped?.(), 500);   // 납작한 병은 뒤집힘 없이 잠깐 보여 주고 상세로
+  return { drop: (p, o) => { mountFlat(box, { pieces: [...pieces, p], guest, onPick, sealed }); o?.onLand?.(); }, closeLid: (f) => f?.(), dispose() {}, count: () => pieces.length };
 }

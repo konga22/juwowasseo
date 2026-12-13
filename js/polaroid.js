@@ -60,14 +60,23 @@ function lock(x, cx, cy, s) {
   x.strokeStyle = '#2B2326'; x.lineWidth = s * .1; x.beginPath(); x.arc(cx + s / 2, cy + s * .45, s * .2, Math.PI, 0); x.stroke();
 }
 
-// 아직 안 연 익명 조각의 뒷면: 로즈 핑크 봉인 + 큰 ?, 아래 여백엔 '누군가'
-export async function paintSeal({ w = 256 } = {}) {
+// 아직 안 연 익명 조각의 뒷면: 로즈 핑크 봉인 + 큰 ?, 아래 여백엔 '누군가'.
+// quiet: 봉인이 많을 때(5번째부터) 시각 소음을 줄인 판 — 흰 바탕에 옅은 핑크 테두리와 작은 봉인 무늬만
+export async function paintSeal({ w = 256, quiet = false } = {}) {
   await Promise.all([fonts(), fontsFor('20px Jua', '?'), fontsFor('28px "Nanum Pen Script"', '누군가')]);
   const h = Math.round(w * 1.25), pad = Math.round(w * .0625), ph = w - pad * 2;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
   x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, w, h);
   const pt = getComputedStyle(document.documentElement).getPropertyValue('--point').trim() || '#D94E73';
+  if (quiet) {
+    x.fillStyle = '#F6EEEA'; x.fillRect(pad, pad, ph, ph);
+    x.strokeStyle = 'rgba(217,78,115,.45)'; x.lineWidth = w * .02; x.strokeRect(pad + w * .03, pad + w * .03, ph - w * .06, ph - w * .06);
+    const qx = w / 2, qy = pad + ph / 2, qr = ph * .1;
+    x.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; x.lineTo(qx + Math.cos(a) * qr, qy + Math.sin(a) * qr); } x.closePath();
+    x.fillStyle = 'rgba(217,78,115,.55)'; x.fill();
+    return c;
+  }
   x.fillStyle = pt; x.fillRect(pad, pad, ph, ph);
   // 봉인 스티커: 가운데 8각형, 살짝 어두운 면 하나로 각진 느낌
   const cx = w / 2, cy = pad + ph / 2, r = ph * .3;
