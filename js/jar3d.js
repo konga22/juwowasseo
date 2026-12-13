@@ -1,7 +1,7 @@
 // 로우폴리 유리병. 병과 병 속 조각만 3D, 나머지 화면은 납작한 2D(디자인.md 1절).
 // 규칙: 플랫 셰이딩, 면 수 적게, 따뜻한 방향광 1개 + 크림 주변광 1개, 광택·반사·굴절 없음,
 // 가만히 서 있다가 손가락으로 건드릴 때만 돈다(첫 방문에 한 번만 살짝 까딱), 안 움직이면 그리기 멈춤.
-import { paintPolaroid } from './polaroid.js';
+import { paintPolaroid, paintSeal } from './polaroid.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,7 +15,7 @@ export const SLOTS = Array.from({ length: 12 }, (_, k) => {
   return { x: Math.sin(a) * r, y: .5 + k * .108 + (rand(k + 30) - .5) * .05, z: Math.cos(a) * r, ry: a, rx: .1 + rand(k + 60) * .1, rz: (rand(k + 90) - .5) * .5 };
 });
 
-export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false } = {}) {
+export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null } = {}) {
   box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
   let THREE;
   try {
@@ -60,10 +60,15 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PD), [edgeMat, edgeMat, edgeMat, edgeMat, mat, paper]);
     m.userData = { id: p.id, slot: i, latest };
     place(m, i, latest);
-    paintPolaroid(p, { guest: typeof guest === "function" ? guest(p) : guest, latest, w: 384 }).then((cv) => {
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      mat.map = tex; mat.needsUpdate = true; wake();
-    });
+    const toTex = (cv) => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex; };
+    const face = () => paintPolaroid(p, { guest: typeof guest === "function" ? guest(p) : guest, latest, w: 384 }).then(toTex);
+    const isFlip = p.id === flipId;
+    if (isFlip || sealed?.(p)) {  // 안 연 익명 조각은 뒷면(봉인)을 보인다
+      m.userData.ready = paintSeal({ w: 384 }).then((cv) => { mat.map = toTex(cv); mat.needsUpdate = true; wake(); });
+      if (isFlip) m.userData.face = face();
+    } else {
+      m.userData.ready = face().then((tex) => { mat.map = tex; mat.needsUpdate = true; wake(); });
+    }
     root.add(m); meshes.push(m);
     return m;
   }
@@ -98,6 +103,37 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   }
 
   // 손가락으로 돌리기 + 탭으로 조각 고르기
+  // 병을 돌려 i번 자리를 앞으로(ms 동안). 돌린 양을 돌려준다
+  function faceSlot(i, ms) {
+    const want = -SLOTS[i % 12].ry, cur = root.rotation.y;
+    const turn = ((want - cur) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    if (!ms) { root.rotation.y = cur + turn; return; }
+    const s0 = performance.now(); vel = 0;
+    anims.push((t) => { const k = Math.min((t - s0) / ms, 1); root.rotation.y = cur + turn * (1 - Math.pow(1 - k, 3)); return k >= 1; });
+  }
+
+  // 언락한 익명 조각: 그 자리에서 살짝 들렸다가 휙 뒤집혀 사진이 나온다(280 + 340ms)
+  async function flip(m) {
+    const [newTex] = await Promise.all([m.userData.face, m.userData.ready]);
+    const mat = m.material[4];
+    const swap = () => { mat.map?.dispose(); mat.map = newTex; mat.needsUpdate = true; };
+    if (reduced()) { faceSlot(m.userData.slot, 0); swap(); wake(); setTimeout(() => onFlipped?.(), 600); return; }
+    faceSlot(m.userData.slot, 420);
+    const ry0 = m.rotation.y, y0 = m.position.y, sc = m.scale.x;
+    const s0 = performance.now() + 520, A = 280, B = 340; let swapped = false;
+    anims.push((t) => {
+      const u = t - s0; if (u < 0) return false;
+      const lift = Math.sin(Math.min(u / (A + B), 1) * Math.PI);
+      m.position.y = y0 + lift * .14; m.scale.setScalar(sc * (1 + lift * .1));
+      if (u < A) { const k = u / A; m.rotation.y = ry0 + (Math.PI / 2) * k * k; return false; }  // 점점 빨라지며 옆면까지
+      if (!swapped) { swapped = true; swap(); navigator.vibrate?.(10); }
+      if (u < A + B) { const k = (u - A) / B, e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); m.rotation.y = ry0 - (Math.PI / 2) * (1 - e); return false; } // 반대쪽 옆면에서 앞으로, 끝에 살짝 넘침
+      m.rotation.y = ry0; m.position.y = y0; m.scale.setScalar(sc);
+      setTimeout(() => onFlipped?.(), 450); return true;
+    });
+    wake();
+  }
+
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
   let sx = 0, lx = 0, lt = 0, t0 = 0, moved = 0;
   const el = renderer.domElement;
@@ -126,6 +162,8 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     anims.push((t) => { const k = Math.min(Math.max((t - st) / 900, 0), 1); root.rotation.y = Math.sin(k * Math.PI * 2) * .16 * (1 - k); return k >= 1; });
   }
   fit();
+  const fm = flipId && meshes.find((mm) => mm.userData.id === flipId);
+  if (fm) flip(fm);
 
   // 조각 넣기: 병 입구 위에서 툭 떨어져 한 번 튀고 멈춤(380 + 220 + 140ms)
   function drop(p, { onLand } = {}) {
@@ -148,18 +186,23 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
       if (u < 0) return false;
       if (u < A) { const k = u / A, e = k * k; const c = Math.min(Math.max((k - .35) / .65, 0), 1);
         m.position.set(end.x * c, 3.9 + (end.y - 3.9) * e, end.z * c); m.rotation.x = .9 + (end.rx - .9) * k; m.rotation.z = tilt + (end.rz - tilt) * k; return false; }
-      if (!m.userData.landed) { m.userData.landed = true; navigator.vibrate?.(12); }
+      if (!m.userData.landed) { m.userData.landed = true; m.rotation.x = end.rx; navigator.vibrate?.(12); knock(); } // 프레임이 띄엄띄엄이어도 기울기는 끝값으로
       if (u < A + B) { const k = (u - A) / B; m.position.set(end.x, end.y + Math.sin(k * Math.PI) * .06, end.z); return false; }
       if (u < A + B + C) { const k = (u - A - B) / C; m.rotation.z = end.rz + tilt * .3 * (1 - k); return false; }
       m.position.set(end.x, end.y, end.z); m.rotation.z = end.rz; onLand?.(); return true;
     });
     wake();
   }
+  // 조각이 바닥에 닿는 순간 병이 한 번 '톡' 흔들린다(무게감): 바닥 쪽을 축으로 기울었다 돌아옴, 300ms 감쇠
+  function knock(amp = .022) {
+    const s0 = performance.now();
+    anims.push((t) => { const k = Math.min((t - s0) / 300, 1); root.rotation.z = amp * Math.sin(k * Math.PI * 2.5) * (1 - k) * (1 - k); if (k >= 1) root.rotation.z = 0; return k >= 1; });
+  }
   function closeLid(after) {
     cork.visible = true; fit();
     if (reduced()) { after?.(); wake(); return; }
     const s0 = performance.now(); cork.position.y = 4.2;
-    anims.push((t) => { const k = Math.min((t - s0) / 420, 1); cork.position.y = 4.2 - 1.2 * k * k; if (k >= 1) { after?.(); return true; } return false; });
+    anims.push((t) => { const k = Math.min((t - s0) / 420, 1); cork.position.y = 4.2 - 1.2 * k * k; if (k >= 1) { navigator.vibrate?.(18); knock(.03); after?.(); return true; } return false; });
     wake();
   }
   function dispose() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); }); }

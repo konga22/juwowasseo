@@ -44,6 +44,13 @@ export async function pieceRoute(view, id) {
   });
 }
 
+// 언락한 뒤: 지금 병에 있는 조각이면 홈으로 가서 그 자리에서 뒤집어 보여 주고 상세로, 아니면 바로 상세로
+function revealGo(id) {
+  const me = st.me(), jar = me && st.currentJar(st.bottle(me.code));
+  if (jar?.pieces.some((x) => x.id === id)) { sessionStorage.setItem('juwo.flip', id); return go('#/', true); }
+  go('#/p/' + id, true);
+}
+
 // 누군지 보기(언락): 포인트 → 모자라면 광고 3초 → 포인트 사기
 export async function unlockRoute(view, id) {
   const hit = await findPiece(id); if (!hit) return go('#/');
@@ -64,7 +71,7 @@ export async function unlockRoute(view, id) {
   view.querySelector('#act').onclick = async (e) => {
     if (!enough) return go('#/ad/' + id);
     e.target.disabled = true;
-    try { await st.unlock(id, 'points'); go('#/p/' + id); } catch (er) { e.target.disabled = false; toast(er.message); }
+    try { await st.unlock(id, 'points'); revealGo(id); } catch (er) { e.target.disabled = false; toast(er.message); }
   };
 }
 
@@ -86,7 +93,7 @@ export function adRoute(view, id) {
     try {
       if (id.startsWith('v:')) { const [, jar, ...k] = id.split(':'); await st.unlockView(jar, k.join(':'), 'ad'); return go('#/full/' + jar); }
       if (!(await findPiece(id))) throw new Error('없는 조각이에요');
-      await st.unlock(id, 'ad'); go('#/p/' + id);
+      await st.unlock(id, 'ad'); revealGo(id);
     } catch (e) { cl.disabled = false; cl.textContent = '닫고 이름 보기'; toast(e.message); }
   };
 }

@@ -69,7 +69,12 @@ export async function homeRoute(view, q) {
     const box = view.querySelector('#jb');
     const firstTime = !localStorage.getItem('juwo.nudged');
     let api;
-    st.resolvePhotos(jar.pieces).then(() => mountJar(box, { pieces: jar.pieces, onPick: (id) => go('#/p/' + id), nudge: firstTime && jar.pieces.length > 0 })).then((a) => {
+    const flipId = sessionStorage.getItem('juwo.flip'); sessionStorage.removeItem('juwo.flip');
+    st.resolvePhotos(jar.pieces).then(() => mountJar(box, {
+      pieces: jar.pieces, onPick: (id) => go('#/p/' + id), nudge: !flipId && firstTime && jar.pieces.length > 0,
+      sealed: (p) => p.anon && !st.from(p),            // 아직 안 연 익명 조각은 봉인된 뒷면
+      flipId, onFlipped: () => { if (box.isConnected) go('#/p/' + flipId); },
+    })).then((a) => {
       api = a;
       if (!box.isConnected) return a.dispose();
       if (jar.pieces.length > 1 && firstTime) { box.insertAdjacentHTML('beforeend', '<div class="hint">옆으로 밀면 병이 돌아요</div>'); localStorage.setItem('juwo.nudged', '1'); }
