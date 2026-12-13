@@ -1,0 +1,28 @@
+/* 모든 화면이 쓰는 값 한 벌. 화면마다 숫자를 새로 쓰지 않는다. */
+:root {
+  --bg: #FAF7F2;          /* 밝은 크림 */
+  --point: #D94E73;       /* 로즈 핑크: 큰 버튼·최신 조각 테이프·고른 칩·포인트 숫자에만 */
+  --on-point: #FFFFFF;
+  --ink: #2B2326;         /* 먹색 */
+  --ink-soft: #7A6E70;
+  --paper: #FFFFFF;       /* 폴라로이드 종이 */
+  --line: rgba(43, 35, 38, .12);
+  --shade: rgba(43, 35, 38, .06);
+  --glass: #D6E9E1;       /* 3D 병 유리(밀키 옥색, 앞면 불투명도 .12·뒷면 .32). 3D 코드도 이 값을 읽는다 */
+  --glass-edge: #9FB2AD;  /* 3D 병 모서리 선 */
+  --cork: #D8B48A;        /* 다 찬 병 마개 */
+
+  /* 로우폴리를 납작한 화면에 옮긴 것: 둥근 모서리 대신 깎은 모서리 */
+  --cut: 9px;
+  --cut-sm: 5px;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --btn-h: 56px;
+
+  --f-title: 'Jua', 'Gowun Dodum', sans-serif;
+  --f-body: 'Gowun Dodum', -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --f-hand: 'Nanum Pen Script', 'Gowun Dodum', cursive;
+  --t-title: 22px; --t-btn: 19px; --t-body: 16px; --t-sub: 13px;
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+}

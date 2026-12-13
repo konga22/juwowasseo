@@ -1,0 +1,178 @@
+// 로우폴리 유리병. 병과 병 속 조각만 3D, 나머지 화면은 납작한 2D(디자인.md 1절).
+// 규칙: 플랫 셰이딩, 면 수 적게, 따뜻한 방향광 1개 + 크림 주변광 1개, 광택·반사·굴절 없음,
+// 가만히 서 있다가 손가락으로 건드릴 때만 돈다(첫 방문에 한 번만 살짝 까딱), 안 움직이면 그리기 멈춤.
+import { paintPolaroid } from './polaroid.js';
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PW = .62, PH = PW * 1.25, PD = .025;     // 조각 크기(폼보드 두께)
+
+// 12개 고정 자리: 병 안쪽 벽을 따라 나선으로 비스듬히 기대어 선다(고정 시드라 매번 같은 자리)
+function rand(i) { const s = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }
+export const SLOTS = Array.from({ length: 12 }, (_, k) => {
+  const a = k * Math.PI * 2 * .29 + (rand(k) - .5) * .35;
+  const r = .8;
+  return { x: Math.sin(a) * r, y: .5 + k * .108 + (rand(k + 30) - .5) * .05, z: Math.cos(a) * r, ry: a, rx: .1 + rand(k + 60) * .1, rz: (rand(k + 90) - .5) * .5 };
+});
+
+export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false } = {}) {
+  box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
+  let THREE;
+  try {
+    THREE = await import('three');
+    const t = document.createElement('canvas');
+    if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('webgl');
+  } catch (e) { return mountFlat(box, { pieces, guest, onPick }); }
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
+  let dpr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(css('--bg'));
+  const camera = new THREE.PerspectiveCamera(28, 1, .1, 50);
+  scene.add(new THREE.AmbientLight(0xF5EDE2, 1.55));
+  const sun = new THREE.DirectionalLight(0xFFF6E8, 1.5); sun.position.set(3, 6, 5); scene.add(sun);
+
+  const root = new THREE.Group(); scene.add(root);
+  // 병: 옆면 10각 선반(lathe), 플랫 셰이딩
+  const prof = [[0, 0], [.98, 0], [1.1, .14], [1.12, 2.0], [1.0, 2.32], [.64, 2.56], [.6, 2.82], [.7, 2.88], [.7, 3.0], [.6, 3.02]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geo = new THREE.LatheGeometry(prof, 10);
+  const glass = new THREE.Color(css('--glass'));
+  const back = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: glass.clone().multiplyScalar(.88), transparent: true, opacity: .32, side: THREE.BackSide, depthWrite: false, flatShading: true }));
+  const front = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: glass, transparent: true, opacity: .12, side: THREE.FrontSide, depthWrite: false, flatShading: true }));
+  back.renderOrder = 1; front.renderOrder = 3;
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 15), new THREE.LineBasicMaterial({ color: css('--glass-edge'), transparent: true, opacity: .55, depthWrite: false }));
+  edges.renderOrder = 4;
+  root.add(back, front, edges);
+  // 바닥 그림자: 납작한 10각형 한 장(돌지 않음)
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.35, 10), new THREE.MeshBasicMaterial({ color: css('--ink'), transparent: true, opacity: .07, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .002; scene.add(shadow);
+  // 마개: 각진 원뿔대(다 찼을 때만)
+  const cork = new THREE.Mesh(new THREE.CylinderGeometry(.74, .6, .34, 8), new THREE.MeshLambertMaterial({ color: css('--cork'), flatShading: true }));
+  cork.position.y = 3.0; cork.visible = full; root.add(cork);
+
+  // 조각
+  const paper = new THREE.MeshLambertMaterial({ color: 0xFBF8F3 });
+  const edgeMat = new THREE.MeshLambertMaterial({ color: 0xEDE6DC });
+  const meshes = [];
+  function makePiece(p, i, latest) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // 앞면은 조명 없이 사진 색 그대로(읽히게)
+    const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PD), [edgeMat, edgeMat, edgeMat, edgeMat, mat, paper]);
+    m.userData = { id: p.id, slot: i, latest };
+    place(m, i, latest);
+    paintPolaroid(p, { guest: typeof guest === "function" ? guest(p) : guest, latest, w: 384 }).then((cv) => {
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      mat.map = tex; mat.needsUpdate = true; wake();
+    });
+    root.add(m); meshes.push(m);
+    return m;
+  }
+  function place(m, i, latest) {
+    const s = SLOTS[i % 12]; m.position.set(s.x, s.y, s.z); m.rotation.set(s.rx, s.ry, s.rz, 'YXZ'); m.scale.setScalar(latest ? 1.3 : 1);
+  }
+  pieces.slice(-12).forEach((p, i, a) => makePiece(p, i, i === a.length - 1));
+
+  // 크기 맞추기
+  box.innerHTML = ''; box.appendChild(renderer.domElement);
+  function fit() {
+    const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max((cork.visible ? 4.0 : 3.55) / 2 / t, 2.75 / 2 / (t * camera.aspect));
+    const cy = cork.visible ? 1.6 : 1.4; camera.position.set(0, cy + d * .2, d); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+    wake();
+  }
+  const ro = new ResizeObserver(fit); ro.observe(box);
+
+  // 그리기: 일이 있을 때만
+  const anims = []; let vel = 0, dragging = false, raf = 0, slow = 0, lastT = 0;
+  function wake() { if (!raf) raf = requestAnimationFrame(loop); }
+  function loop(t) {
+    raf = 0;
+    const dt = lastT ? t - lastT : 16; lastT = t;
+    if (dt > 50 && ++slow > 20 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); edges.visible = false; fit(); } // 버벅이면 화질 낮춤
+    if (!dragging && Math.abs(vel) > .0004) { root.rotation.y += vel * dt; vel *= Math.pow(.93, dt / 16); }
+    for (let i = anims.length - 1; i >= 0; i--) if (anims[i](t)) anims.splice(i, 1);
+    renderer.render(scene, camera);
+    if (dragging || Math.abs(vel) > .0004 || anims.length) raf = requestAnimationFrame(loop); else lastT = 0;
+  }
+
+  // 손가락으로 돌리기 + 탭으로 조각 고르기
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  let sx = 0, lx = 0, lt = 0, t0 = 0, moved = 0;
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', (e) => { dragging = true; sx = lx = e.clientX; lt = t0 = performance.now(); moved = 0; vel = 0; try { el.setPointerCapture(e.pointerId); } catch {} wake(); });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const now = performance.now(), dx = e.clientX - lx; moved = Math.max(moved, Math.abs(e.clientX - sx));
+    root.rotation.y += dx * .011; vel = dx * .011 / Math.max(now - lt, 8); lx = e.clientX; lt = now;
+    if (moved > 8) box.querySelector('.hint')?.style.setProperty('opacity', '0');
+    wake();
+  });
+  const up = (e) => {
+    if (!dragging) return; dragging = false;
+    if (performance.now() - lt > 90) vel = 0;
+    if (moved < 8 && performance.now() - t0 < 400 && onPick) {
+      const r = el.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(v2, camera); const hit = ray.intersectObjects(meshes)[0];
+      if (hit) onPick(hit.object.userData.id);
+    }
+    wake();
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+
+  if (nudge && !reduced()) { // 첫 방문 한 번만: 9도 까딱
+    const st = performance.now() + 500;
+    anims.push((t) => { const k = Math.min(Math.max((t - st) / 900, 0), 1); root.rotation.y = Math.sin(k * Math.PI * 2) * .16 * (1 - k); return k >= 1; });
+  }
+  fit();
+
+  // 조각 넣기: 병 입구 위에서 툭 떨어져 한 번 튀고 멈춤(380 + 220 + 140ms)
+  function drop(p, { onLand } = {}) {
+    const old = meshes.find((m) => m.userData.latest);
+    if (old) { old.userData.latest = false; const s0 = performance.now(); anims.push((t) => { const k = Math.min((t - s0) / 200, 1); old.scale.setScalar(1.3 - .3 * k); return k >= 1; }); }
+    const i = meshes.length % 12;
+    const m = makePiece(p, i, true);
+    // 새 조각이 앞쪽에 오게 병을 돌려 둔다
+    const target = SLOTS[i]; const want = -target.ry; let cur = root.rotation.y;
+    const turn = ((want - cur) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    if (reduced()) { root.rotation.y = cur + turn; onLand?.(); wake(); return; }
+    const end = { x: m.position.x, y: m.position.y, z: m.position.z, rx: m.rotation.x, rz: m.rotation.z };
+    const tilt = (Math.random() - .5) * .2;
+    const s0 = performance.now() + 260, A = 380, B = 220, C = 140;
+    m.position.set(0, 3.9, 0); m.rotation.x = .9; m.rotation.z = tilt;
+    vel = 0;
+    anims.push((t) => { const k = Math.min((t - s0 + 260) / 260, 1); const e = 1 - Math.pow(1 - k, 3); root.rotation.y = cur + turn * e; return k >= 1; });
+    anims.push((t) => {
+      const u = t - s0;
+      if (u < 0) return false;
+      if (u < A) { const k = u / A, e = k * k; const c = Math.min(Math.max((k - .35) / .65, 0), 1);
+        m.position.set(end.x * c, 3.9 + (end.y - 3.9) * e, end.z * c); m.rotation.x = .9 + (end.rx - .9) * k; m.rotation.z = tilt + (end.rz - tilt) * k; return false; }
+      if (!m.userData.landed) { m.userData.landed = true; navigator.vibrate?.(12); }
+      if (u < A + B) { const k = (u - A) / B; m.position.set(end.x, end.y + Math.sin(k * Math.PI) * .06, end.z); return false; }
+      if (u < A + B + C) { const k = (u - A - B) / C; m.rotation.z = end.rz + tilt * .3 * (1 - k); return false; }
+      m.position.set(end.x, end.y, end.z); m.rotation.z = end.rz; onLand?.(); return true;
+    });
+    wake();
+  }
+  function closeLid(after) {
+    cork.visible = true; fit();
+    if (reduced()) { after?.(); wake(); return; }
+    const s0 = performance.now(); cork.position.y = 4.2;
+    anims.push((t) => { const k = Math.min((t - s0) / 420, 1); cork.position.y = 4.2 - 1.2 * k * k; if (k >= 1) { after?.(); return true; } return false; });
+    wake();
+  }
+  function dispose() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); }); }
+  return { drop, closeLid, dispose, count: () => meshes.length };
+}
+
+// WebGL이 안 되는 폰: 각진 병 모양 칸 안에 조각을 납작하게 늘어놓는다
+async function mountFlat(box, { pieces, guest, onPick }) {
+  box.innerHTML = '<div style="position:absolute;inset:8% 14%;background:#E6F0EC;clip-path:polygon(32% 0,68% 0,68% 9%,100% 20%,100% 100%,0 100%,0 20%,32% 9%);display:grid;grid-template-columns:repeat(3,1fr);align-content:end;gap:6px;padding:20% 8% 8%"></div>';
+  const g = box.firstChild;
+  for (const p of pieces.slice(-12)) {
+    const cv = await paintPolaroid(p, { guest: typeof guest === 'function' ? guest(p) : guest, w: 128 }); cv.style.width = '100%'; cv.style.transform = `rotate(${(Math.random() - .5) * 10}deg)`;
+    cv.onclick = () => onPick?.(p.id); g.appendChild(cv);
+  }
+  return { drop: (p, o) => { mountFlat(box, { pieces: [...pieces, p], guest, onPick }); o?.onLand?.(); }, closeLid: (f) => f?.(), dispose() {}, count: () => pieces.length };
+}
