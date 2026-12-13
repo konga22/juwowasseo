@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주워왔어 · 시연 병 만들기</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; background: #F6F1EA; color: #241D20; max-width: 640px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { margin: 6px 0; } code { background: #EDE5DA; padding: 1px 5px; border-radius: 4px; }
+  button { font: inherit; background: #D94E73; color: #fff; border: 0; border-radius: 12px; padding: 12px 20px; margin-top: 12px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  pre { background: #fff; border-radius: 12px; padding: 14px; white-space: pre-wrap; min-height: 120px; }
+  iframe { display: none; }
+</style>
+<h1>시연 병 만들기</h1>
+<p>발표 전날 한 번만 누른다. 실서버에 <code>시연지수</code>의 병을 만들고, 친구 넷이 조각 11장(둘만 보기 3, 익명 2, 스티커 2)을 넣는다. 12장째는 발표 때 교수님이 넣는다.</p>
+<p>병 주인은 이 브라우저의 <b>두 폰 화면 왼쪽 칸</b>(<code>slot=a</code>)에 저장된다. 그래서 같은 브라우저에서 <code>/?duo=1&amp;live=1</code>을 열면 왼쪽이 바로 이 병이다. 주인 칸을 바꾸려면 주소에 <code>?owner=칸이름</code>을 붙인다(<code>?owner=</code>처럼 비우면 평소 화면).</p>
+<p>도구만 시험하려면 <code>?test=1&amp;owner=t</code>로 연다. 이름 앞에 '시험'이 붙어 시험 데이터로 지워진다.</p>
+<p>왼쪽 칸에 이미 병이 있으면 멈춘다. 처음부터 다시 하려면 개발자 도구에서 그 칸의 저장값(<code>a:juwo</code>로 시작)을 지운다.</p>
+<button id="run">시연 병 만들기</button>
+<pre id="log">준비됨.</pre>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const OWNER = q.has('owner') ? q.get('owner').replace(/[^a-z0-9]/gi, '') : 'a';
+// ?test=1 : 도구 시험용. 주인·보낸 사람 이름 앞에 '시험'을 붙여 `delete from juwo_users where is_test;`로 지워지게 한다
+const TEST = q.has('test'), PRE = TEST ? '시험' : '';
+const NICK = PRE + '시연지수';
+// 시연 데이터(js/store.js seed의 지수 병)와 같은 11장. n은 시연용 물건 그림 번호
+const PIECES = [
+  { n: 1, from: '민수', comment: '다이소에서 보자마자 너 생각남' },
+  { n: 2, from: '하은', comment: '완전 너ㅋㅋ' },
+  { n: 3, from: '도윤', comment: '이거 왜 웃기지', sticker: true },
+  { n: 4, from: '민수', comment: '둘만 아는 거', secret: true },
+  { n: 5, from: '서연', comment: '학교 앞 문방구' },
+  { n: 6, from: '민수', comment: '누군지 맞혀 봐', anon: true },
+  { n: 7, from: '하은', comment: '오늘 날씨 너 같음' },
+  { n: 8, from: '도윤', comment: '이 표정 너잖아', secret: true },
+  { n: 9, from: '민수', comment: '카페에 있길래' },
+  { n: 10, from: '서연', comment: '너 주려고 찍음', anon: true },
+  { n: 11, from: '하은', comment: '생일 미리 축하', sticker: true, secret: true },
+];
+const SENDER = { 민수: 'sminsu', 하은: 'shaeun', 도윤: 'sdoyun', 서연: 'sseoyeon' };   // 보낸 사람마다 다른 익명 계정(저장 칸)
+const log = (s) => { document.querySelector('#log').textContent += '\n' + s; };
+let seq = 0;
+const workers = {};
+function worker(slot) {
+  if (workers[slot]) return workers[slot];
+  const f = document.createElement('iframe'); f.src = `seed-worker.html${slot ? '?slot=' + slot : ''}`; document.body.append(f);
+  const pending = new Map();
+  const ready = new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error(slot + ' 칸이 20초 안에 안 떴어요')), 20000);
+    addEventListener('message', (e) => {
+      if (e.source !== f.contentWindow || e.origin !== location.origin) return;
+      if ('ready' in e.data) { clearTimeout(t); return e.data.mode === 'remote' ? ok() : no(new Error('서버에 못 붙었어요')); }
+      const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id);
+      e.data.ok ? p.ok(e.data.r) : p.no(new Error(e.data.err));
+    });
+  });
+  const call = async (cmd, a) => { await ready; const id = ++seq; return new Promise((ok, no) => { pending.set(id, { ok, no }); f.contentWindow.postMessage({ id, cmd, a }, location.origin); }); };
+  return (workers[slot] = { call });
+}
+document.querySelector('#run').onclick = async (e) => {
+  e.target.disabled = true;
+  try {
+    const own = worker(OWNER);
+    const had = await own.call('me');
+    if (had) throw new Error(`이 칸에 이미 ${had.nick}의 병(${had.code})이 있어요. 멈춥니다.`);
+    const me = await own.call('create', { nick: NICK });
+    log(`병 만듦: ${me.nick} · 코드 ${me.code}`);
+    for (const [i, p] of PIECES.entries()) {
+      const r = await worker((TEST ? 't' : '') + SENDER[p.from]).call('put', { code: me.code, ...p, from: PRE + p.from });
+      log(`${i + 1}/11 ${p.from}: ${p.comment}${p.secret ? ' · 둘만 보기' : ''}${p.anon ? ' · 익명' : ''}${p.sticker ? ' · 스티커' : ''}${r.filled ? ' (병 닫힘!)' : ''}`);
+    }
+    log(`\n끝. 병 링크: ${location.origin}/#/b/${me.code}\n두 폰 시연: ${location.origin}/?duo=1&live=1`);
+  } catch (err) { log('멈춤: ' + err.message); e.target.disabled = false; }
+};
+</script>
+</html>

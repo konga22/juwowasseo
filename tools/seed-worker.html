@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>시연 병 일꾼</title>
+<!-- tools/seed.html 이 iframe으로 띄운다. 주소의 ?slot= 칸 사람 한 명으로 서버에 병을 만들거나 조각을 넣는다 -->
+<script type="module">
+import { slot } from '../js/slot.js';   // 가장 먼저: 저장 칸 나누기
+import * as st from '../js/store.js';
+import { photoSrc, scissorSticker } from '../js/photos.js';
+const reply = (m) => parent.postMessage(m, location.origin);
+await st.init({});
+addEventListener('message', async (e) => {
+  if (e.origin !== location.origin || !e.data?.cmd) return;
+  const { id, cmd, a = {} } = e.data;
+  try {
+    let r = null;
+    if (st.mode !== 'remote') throw new Error('서버에 못 붙었어요(시연 병은 실서버에만 만든다)');
+    if (cmd === 'me') r = st.me();
+    if (cmd === 'create') r = await st.createBottle(a.nick);
+    if (cmd === 'put') {
+      if (!await st.loadBottle(a.code)) throw new Error('병을 못 찾았어요: ' + a.code);
+      let photo = photoSrc({ photo: 'seed:' + a.n });          // 시연용 물건 그림(얼굴 없음)
+      if (a.sticker) photo = await scissorSticker(photo);
+      const res = await st.put(a.code, { photo, comment: a.comment, anon: a.anon, secret: a.secret, sticker: a.sticker, fromNick: a.from });
+      r = { id: res.piece.id, filled: res.filled };
+    }
+    reply({ id, ok: true, r });
+  } catch (err) { reply({ id, ok: false, err: err.message }); }
+});
+reply({ ready: slot, mode: st.mode });
+</script>
