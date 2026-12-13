@@ -50,6 +50,7 @@ export async function homeRoute(view, q) {
   view.innerHTML = `<section class="screen home">
     <div class="top"><div class="nm">${esc(me.nick)}의 유리병</div>
       <button class="pt" id="pt" aria-label="내 포인트">${st.points()}P</button>
+      ${jar.pieces.length ? `<button class="ic" id="story" aria-label="9:16 유리병 저장">${ICON.story}</button>` : ''}
       <button class="ic" id="lnk" aria-label="내 병 링크 복사">${ICON.link}</button></div>
     <div class="toggle"><button class="${tab === 'jar' ? 'on' : ''}" data-t="jar">병</button><button class="${tab === 'cal' ? 'on' : ''}" data-t="cal">달력</button></div>
     ${tab === 'jar' ? `<div class="jarbox" id="jb"></div>
@@ -59,6 +60,7 @@ export async function homeRoute(view, q) {
   view.querySelectorAll('.toggle button').forEach((x) => (x.onclick = () => go(x.dataset.t === 'cal' ? '#/cal' : '#/')));
   view.querySelector('#lnk').onclick = () => copy(linkOf(me.code)).then(() => toast('내 병 링크를 복사했어요'));
   view.querySelector('#pt').onclick = () => go('#/buy');
+  view.querySelector('#story')?.addEventListener('click', () => go('#/card'));   // 공유가 퍼지는 고리: 홈에서 바로 9:16
   view.querySelector('#go').onclick = () => {
     if (jar.pieces.length || fulls.length) return go('#/send');
     share({ title: '주워왔어', text: `내 유리병에 나 닮은 거 하나만 넣어 줘`, url: linkOf(me.code) });

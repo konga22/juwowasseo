@@ -33,6 +33,7 @@ export const ICON = {
   link: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10 14 14 10M8.5 11.5 6 14a3 3 0 0 0 4 4l2.5-2.5M15.5 12.5 18 10a3 3 0 0 0-4-4l-2.5 2.5"/></svg>',
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><path d="M12 10l3.5 3-3.5 3-3.5-3z"/></svg>',
   pic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 4h18v16H3z"/><path d="M3 17l6-6 4 4 3-3 5 5"/></svg>',
+  story: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h10v18H7z"/><path d="M12 8v7M9 12.5l3 3 3-3"/></svg>',
   lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#2B2326"><path d="M6 11h12v10H6z"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#2B2326" stroke-width="2.4"/></svg>',
 };
 export function share({ title, text, url }) {
