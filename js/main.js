@@ -1,7 +1,7 @@
 import { slot } from './slot.js';   // 가장 먼저: 시연용 저장 칸 나누기
 import * as st from './store.js';
 import { routes, render, toast } from './ui.js';
-import { startRoute, homeRoute } from './home.js';
+import { startRoute, homeRoute, tableRoute } from './home.js';
 import { pickRoute, sendRoute, seeRoute } from './send.js';
 import { pieceRoute, unlockRoute, adRoute, buyRoute, fullRoute } from './piece.js';
 import { launchRoute, cardRoute } from './extra.js';
@@ -10,6 +10,8 @@ import { tutRoute } from './tut.js';
 routes.push(
   [/^\/$/, (v) => homeRoute(v)],
   [/^\/cal$/, (v) => homeRoute(v, 'cal')],
+  [/^\/vault$/, (v) => homeRoute(v, 'vault')],
+  [/^\/t\/([A-Za-z0-9]+)$/, tableRoute],
   [/^\/start$/, startRoute],
   [/^\/b\/([A-Za-z0-9]+)$/, (v, c) => sendRoute(v, c, false)],
   [/^\/b\/([A-Za-z0-9]+)\/see$/, seeRoute],

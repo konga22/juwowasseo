@@ -50,6 +50,7 @@ function seed() {
     consent: {},       // 조각 id → 주인이 둘 이름 보이기 동의
     bottles: { JISU: jisu, MINSU: minsu, HAEUN: haeun },
     visited: ['MINSU', 'HAEUN'],
+    rooms: [{ code: 'TABLE1', name: '컴공 4인방', owner: true, members: ['JISU', 'MINSU', 'HAEUN'] }],   // 원형 테이블(방) 시연용
     unlocked: {},       // 조각 id → true
     viewUnlocked: {},   // 'j0:민수' → true
     lastSend: {},       // 병 코드 → 마지막으로 포인트 받은 시각(1분 안 여러 장은 한 장으로)
@@ -237,3 +238,31 @@ export async function unlockView(jarId, key, via) {
   S.viewUnlocked[`${jarId}:${key}`] = true; save(); return key;
 }
 export function markVisited(code) { if (S.me && S.me.code === code) return; if (!S.visited.includes(code)) { S.visited.push(code); save(); } }
+
+// ===== 방(원형 테이블) =====
+// 방 하나 = 멤버마다 병 하나. 서버 모드는 juwo_rooms, 이 폰 모드는 S.rooms. 화면은 { code, name, owner, members: [{ nick, code, me, n }] } 하나만 쓴다.
+const RCUR = 'juwo.room';
+const localRoom = (r) => ({ code: r.code, name: r.name, owner: !!r.owner, members: r.members.map((c) => { const b = S.bottles[c]; const j = b && currentJar(b); return { nick: b ? b.owner : c, code: c, me: !!(S.me && S.me.code === c), n: j ? j.pieces.length : 0 }; }) });
+export async function myRooms() {
+  if (mode === 'remote') { const l = await R.rpc('juwo_my_rooms'); return Array.isArray(l) ? l : []; }
+  return (S.rooms || []).map(localRoom);
+}
+export const roomCode = () => { try { return localStorage.getItem(RCUR) || ''; } catch { return ''; } };
+export const setRoom = (code) => { try { code ? localStorage.setItem(RCUR, code) : localStorage.removeItem(RCUR); } catch {} };
+export async function createRoom(name) {
+  if (!me()) throw new Error('먼저 내 병을 만들어 주세요');
+  const nm = String(name || '').trim().slice(0, 14) || `${me().nick}의 테이블`;
+  if (mode === 'remote') { const r = await R.rpc('juwo_create_room', { p_name: nm }); setRoom(r.code); return r; }
+  S.rooms ||= []; const r = { code: 'T' + uid().toUpperCase().slice(0, 5).padEnd(5, 'X'), name: nm, owner: true, members: [S.me.code] }; S.rooms.push(r); save(); setRoom(r.code); return localRoom(r);
+}
+export async function roomInfo(code) {
+  if (mode === 'remote') return R.rpc('juwo_room_info', { p_code: code });
+  const r = (S.rooms || []).find((x) => x.code === String(code).toUpperCase()); return r ? localRoom(r) : null;
+}
+export async function joinRoom(code) {
+  if (!me()) throw new Error('먼저 내 병을 만들어 주세요');
+  if (mode === 'remote') { const r = await R.rpc('juwo_join_room', { p_code: code }); if (r) setRoom(r.code); return r; }
+  const r = (S.rooms || []).find((x) => x.code === String(code).toUpperCase()); if (!r) return null;
+  if (!r.members.includes(S.me.code)) { r.members.push(S.me.code); save(); } setRoom(r.code); return localRoom(r);
+}
+export const tableLink = (code) => `${location.origin}${location.pathname}#/t/${code}`;
