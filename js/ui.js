@@ -62,3 +62,16 @@ export function dropIncoming(box, api, jar, ps, full) {
     } });
   }, k * 900));
 }
+
+// 아래에서 올라오는 한 장(지갑·더보기). 바깥을 누르거나 다른 화면으로 가면 닫힌다
+export function sheet(html) {
+  document.querySelector('.sheetwrap')?.remove();
+  const w = document.createElement('div'); w.className = 'sheetwrap';
+  w.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  const close = () => { w.classList.remove('on'); setTimeout(() => w.remove(), 200); window.removeEventListener('hashchange', close); };
+  w.addEventListener('click', (e) => { if (e.target === w) close(); });
+  window.addEventListener('hashchange', close);
+  (document.querySelector('#view') || document.body).appendChild(w);
+  requestAnimationFrame(() => w.classList.add('on'));
+  return { el: w.querySelector('.sheet'), close };
+}

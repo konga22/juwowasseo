@@ -202,3 +202,49 @@ h1 { font-family: var(--f-title); font-weight: 400; font-size: var(--t-title); l
 .duo-ph iframe { width: 390px; height: 844px; border: 0; display: block; transform: scale(var(--duo-s, 1)); transform-origin: 0 0; background: var(--bg); }
 .duo figcaption { font-size: 14px; color: var(--ink-soft); }
 .duo-foot { font-size: 14px; color: var(--ink-soft); }
+
+/* ---- 2026-12-15 UX 정리(Gemini 회의 008): 글자 있는 위 줄, 고정 큰 버튼 + 보조 버튼, 지갑·더보기 시트 ---- */
+.top .nm .cnt { font-family: var(--f-body); font-size: 14px; color: var(--ink-soft); margin-left: 4px; }
+.top .pill { flex: none; height: 32px; padding: 0 12px; font-size: 14px; color: var(--ink); background: var(--shade); clip-path: polygon(var(--cut-sm) 0, calc(100% - var(--cut-sm)) 0, 100% 50%, calc(100% - var(--cut-sm)) 100%, var(--cut-sm) 100%, 0 50%); }
+.top .pill.pt { color: var(--point); font-family: var(--f-title); font-size: 16px; }
+.second { display: block; width: 80%; height: 44px; margin: 6px auto 0; color: var(--ink); font-size: 16px; font-family: var(--f-title); background: var(--shade); clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%); }
+.second:active { transform: scale(.97); }
+.jarbox .hint.empty { bottom: 34%; padding: 0 40px; line-height: 1.6; font-size: 14px; }
+.shelf__t { flex: none; align-self: center; font-size: 12px; color: var(--ink-soft); margin-right: 2px; }
+.opts { display: flex; flex-direction: column; gap: 8px; padding: 12px 24px 4px; }
+.optrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.optrow > span { font-size: 14px; color: var(--ink-soft); }
+.swrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 28px 0; padding: 10px 0; border-top: 1px solid var(--line); text-align: left; }
+.swrow span { font-size: 15px; }
+.swrow small { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+.sw { flex: none; position: relative; width: 46px; height: 28px; background: #D8CFCB; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%); }
+.sw::after { content: ''; position: absolute; top: 4px; left: 5px; width: 20px; height: 20px; background: #fff; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); transition: transform .18s var(--ease-out); }
+.sw[aria-checked='true'] { background: var(--point); }
+.sw[aria-checked='true']::after { transform: translateX(16px); }
+.full .rows .lk svg { vertical-align: -1px; opacity: .6; }
+.nofriend { padding: 12px 4px; display: flex; flex-direction: column; gap: 12px; }
+.nofriend p { margin: 0; line-height: 1.6; }
+.nofriend .paste { display: flex; gap: 8px; align-items: center; }
+.nofriend .paste .field { flex: 1; font-size: 15px; height: 44px; }
+.nofriend .paste .second { width: auto; padding: 0 18px; margin: 0; }
+.nofriend .big { width: 100%; margin-top: 6px; }
+.sheetwrap { position: absolute; inset: 0; z-index: 50; background: rgba(43, 35, 38, 0); display: flex; align-items: flex-end; transition: background .2s; }
+.sheetwrap.on { background: rgba(43, 35, 38, .38); }
+.sheet { width: 100%; background: var(--bg); padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform .22s var(--ease-out); clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut)); }
+.sheetwrap.on .sheet { transform: none; }
+.sheet h2 { margin: 0 0 4px; font-family: var(--f-title); font-weight: 400; font-size: 20px; }
+.sheet .ptn { color: var(--point); font-weight: 400; }
+.wallet, .menu { display: flex; flex-direction: column; margin-top: 12px; }
+.wallet button, .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+.wallet button b, .menu button { font-family: var(--f-title); font-weight: 400; font-size: 17px; color: var(--ink); }
+.wallet button span { font-size: 13px; color: var(--ink-soft); }
+.menu button { flex-direction: row; justify-content: space-between; align-items: center; }
+.menu button span { font-size: 15px; color: var(--point); }
+.sheetwrap:not(.on) { pointer-events: none; }
+.optrow .seg { flex: none; }
+.optrow .seg button { white-space: nowrap; padding: 7px 10px; font-size: 13.5px; }
+.optrow > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nofriend .big { display: grid; place-items: center; text-align: center; }
+.list .nofriend button { display: grid; place-items: center; text-align: center; border-bottom: 0; }
+.list .nofriend .second { width: auto; padding: 0 18px; }
+.list .nofriend .big { width: 100%; padding: 0; }

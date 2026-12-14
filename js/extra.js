@@ -9,7 +9,7 @@ export function launchRoute(view) {
   const last = b ? b.jars.flatMap((j) => j.pieces).slice(-1)[0] : null;
   const now = new Date();
   view.innerHTML = `<section class="screen launch">
-    <a class="back" href="#/cal" aria-label="뒤로" style="color:#fff">${ICON.back}</a>
+    <a class="back" href="#/" aria-label="뒤로" style="color:#fff">${ICON.back}</a>
     <div class="clock">${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}</div>
     <div class="date">${now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })}</div>
     <div class="noti"><i class="ico"></i><div><b>주워왔어</b><small>방금 누가 당신을 생각했어요</small></div></div>

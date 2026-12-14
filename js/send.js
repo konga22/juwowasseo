@@ -10,9 +10,22 @@ export function pickRoute(view) {
     <a class="back" href="#/" aria-label="뒤로">${ICON.back}</a>
     <h1 style="padding:62px 24px 4px">누구 병에 넣을까요?</h1>
     <div class="list">${list.length ? list.map((b) => `<button data-c="${b.code}"><i class="mini"></i><span><b>${esc(b.owner)}</b><span class="sub">${esc(b.owner)}의 유리병</span></span></button>`).join('')
-      : '<p class="sub" style="padding:20px 4px">친구가 보낸 유리병 링크를 한 번 열면 여기에 생겨요.</p>'}</div>
+      : `<div class="nofriend">
+          <p>친구가 보낸 병 링크로 한 번 들어가면 여기에 저절로 모여요.</p>
+          <div class="paste"><input class="field" id="pl" placeholder="카톡으로 받은 병 링크 붙여넣기" inputmode="url" autocomplete="off"><button class="second" id="po">열기</button></div>
+          <p class="sub">받은 링크가 아직 없으면, 내 링크부터 보내 서로 바꿔 보세요.</p>
+          <button class="big" id="mine">내 병 링크 보내기</button>
+        </div>`}</div>
   </section>`;
   view.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => go('#/send/' + x.dataset.c)));
+  // 붙여넣은 주소에서 병 코드(#/b/코드)만 꺼낸다. 다른 사이트 주소는 열지 않는다
+  view.querySelector('#po')?.addEventListener('click', () => {
+    const m = String(view.querySelector('#pl').value).match(/#\/b\/([A-Za-z0-9]+)/) || String(view.querySelector('#pl').value).trim().match(/^([A-Za-z0-9]{4,})$/);
+    if (!m) return toast('병 링크가 아니에요. 카톡에서 받은 주소를 통째로 붙여 주세요');
+    if (st.me()?.code === m[1]) return toast('내 병이에요. 친구 병 링크를 붙여 주세요');
+    go('#/send/' + m[1]);
+  });
+  view.querySelector('#mine')?.addEventListener('click', () => { const me = st.me(); if (!me) return go('#/start'); share({ title: '주워왔어', text: '내 유리병에 나 닮은 거 하나만 넣어 줘', url: linkOf(me.code) }); });
 }
 
 // 주워 오기: 초대 링크 첫 화면(친구용, 가입 없음)과 내 보내기 화면이 같은 화면을 쓴다
@@ -39,9 +52,9 @@ export async function sendRoute(view, code, mine, skipLoad) {
     </div>
     <div style="display:flex;justify-content:center;gap:6px" id="phtools" hidden>
       <button class="cutout" id="cut">스티커로 오리기</button><button class="cutout" id="re">다시 고르기</button></div>
-    <div class="chips">
-      <div class="seg" id="who"><button class="on" data-v="0">실명</button><button data-v="1">익명</button></div>
-      <div class="seg" id="vis"><button class="on" data-v="0">전체 공개</button><button data-v="1">둘만 보기</button></div>
+    <div class="opts">
+      <div class="optrow"><span>${esc(b.owner)}에게 내 이름은?</span><div class="seg" id="who"><button class="on" data-v="0">실명</button><button data-v="1">익명</button></div></div>
+      <div class="optrow"><span>구경 온 친구에겐?</span><div class="seg" id="vis"><button class="on" data-v="0">사진 공개</button><button data-v="1">모자이크 비밀</button></div></div>
     </div>
     <div id="namebox" style="padding:4px 48px 0" ${me ? 'hidden' : ''}><input class="field" id="nm" maxlength="8" placeholder="내 이름 (친구가 아는 이름)" style="font-size:17px;height:42px;text-align:center"></div>
     <p class="err" id="err"></p>
@@ -146,7 +159,7 @@ export async function seeRoute(view, code) {
   const api = await mountJar(box, { pieces: jar.pieces, guest: true, onPick: (id) => {
     const p = jar.pieces.find((x) => x.id === id);
     if (!p) return;
-    if (p.secret) { const n = st.mode === 'remote' ? st.from(p) : (!p.anon && st.consent(p) ? p._from : null); return toast(n ? `${n}·${b.owner} 둘만 보기 🔒` : '둘만 아는 비밀이에요 🔒'); }
+    if (p.secret) { const n = st.mode === 'remote' ? st.from(p) : (!p.anon && st.consent(p) ? p._from : null); return toast(n ? `${n}·${b.owner} 비밀 🔒` : '모자이크 비밀이에요 🔒'); }
     toast(p.comment || '말 없이 주워 온 조각');
   } });
   // 발표 장면: 다른 폰이 넣은 조각이 제3자 화면에도 그 자리에서 떨어진다(둘만 보기는 모자이크로)
