@@ -260,9 +260,18 @@ export const roomCode = () => { try { return localStorage.getItem(RCUR) || ''; }
 export const setRoom = (code) => { try { code ? localStorage.setItem(RCUR, code) : localStorage.removeItem(RCUR); } catch {} };
 export async function createRoom(name) {
   if (!me()) throw new Error('먼저 내 병을 만들어 주세요');
-  const nm = String(name || '').trim().slice(0, 14) || `${me().nick}의 테이블`;
-  if (mode === 'remote') { const r = await R.rpc('juwo_create_room', { p_name: nm }); setRoom(r.code); return r; }
-  S.rooms ||= []; const r = { code: 'T' + uid().toUpperCase().slice(0, 5).padEnd(5, 'X'), name: nm, owner: true, members: [S.me.code] }; S.rooms.push(r); save(); setRoom(r.code); return localRoom(r);
+  // 이름을 비우면 서버가 정한다: 첫 방은 '컴공 4인방' + 시연용 친구 셋(민수·하은·도윤), 그다음부터는 '내 이름의 테이블'
+  const typed = String(name || '').trim().slice(0, 14);
+  if (mode === 'remote') { const r = await R.rpc('juwo_create_room', { p_name: typed }); setRoom(r.code); return r; }
+  S.rooms ||= []; const first = !S.rooms.some((x) => x.members.includes(S.me.code));
+  const r = { code: 'T' + uid().toUpperCase().slice(0, 5).padEnd(5, 'X'), name: typed || (first ? '컴공 4인방' : `${me().nick}의 테이블`), owner: true,
+    members: [S.me.code, ...(first && !typed ? ['JISU', 'MINSU', 'HAEUN'].filter((c) => c !== S.me.code && S.bottles[c]) : [])] };
+  S.rooms.push(r); save(); setRoom(r.code); return localRoom(r);
+}
+// 어제처럼 혼자 있는 방을 이미 만든 사람: 방 주인이면 시연용 친구 셋을 앉힌다(서버가 혼자인 방에만)
+export async function fillRoomMock(code) {
+  if (mode !== 'remote') return null;
+  return R.rpc('juwo_room_fill_mock', { p_code: code });
 }
 export async function roomInfo(code) {
   if (mode === 'remote') return R.rpc('juwo_room_info', { p_code: code });

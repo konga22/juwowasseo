@@ -11,16 +11,17 @@ export function startRoute(view) {
   view.innerHTML = `<section class="screen start">
     <div class="jarpic">${jarSvg()}</div>
     <h1>친구 생각나는 걸 찍어<br>서로의 유리병에 넣어요</h1>
+    <p class="sub">시연용 방 '컴공 4인방'에 친구 셋이 먼저 병을 올려 두었어요.</p>
     <input class="field" id="nick" maxlength="8" placeholder="내 이름(친구가 아는 이름)" autocomplete="nickname">
-    <div class="foot" style="padding-top:12px"><button class="big" id="mk" disabled>우리 방 만들기</button><button class="link" id="code">초대 코드로 들어가기</button></div>
+    <div class="foot" style="padding-top:12px"><button class="big" id="mk" disabled>테이블에 앉기</button><button class="link" id="code">초대 코드로 들어가기</button></div>
   </section>`;
   const nick = view.querySelector('#nick'), mk = view.querySelector('#mk');
   nick.addEventListener('input', () => { mk.disabled = !nick.value.trim(); });
   nick.addEventListener('keydown', (e) => { if (e.key === 'Enter' && nick.value.trim()) mk.click(); });
   view.querySelector('#code').onclick = () => askCode();
   mk.onclick = async () => {
-    const had = st.points(); mk.disabled = true; mk.textContent = '방 만드는 중…';
-    try { await st.createBottle(nick.value.trim()); await st.createRoom(''); } catch (e) { mk.disabled = false; mk.textContent = '우리 방 만들기'; return toast(e.message || '못 만들었어요. 다시 눌러 주세요'); }
+    const had = st.points(); mk.disabled = true; mk.textContent = '자리 잡는 중…';
+    try { await st.createBottle(nick.value.trim()); await st.createRoom(''); } catch (e) { mk.disabled = false; mk.textContent = '테이블에 앉기'; return toast(e.message || '못 만들었어요. 다시 눌러 주세요'); }
     if (had) toast(`받은 포인트 ${had}개도 같이 왔어요`); go('#/');
   };
 }
@@ -76,6 +77,9 @@ async function loadTable() {
   let rooms = []; try { rooms = await st.myRooms(); } catch (e) { console.warn(e); }
   let room = rooms.find((r) => r.code === st.roomCode()) || rooms[0] || null;
   let members;
+  if (room && room.owner && room.members.length === 1 && st.mode === 'remote') {   // 혼자인 방이면 시연용 친구 셋을 앉힌다
+    try { const r = await st.fillRoomMock(room.code); if (r && r.members) { rooms = rooms.map((x) => (x.code === r.code ? r : x)); room = r; } } catch (e) { console.warn(e); }
+  }
   if (room) { st.setRoom(room.code); members = room.members; }
   else {   // 아직 방이 없으면: 나 + 내가 다녀간 친구 병으로 임시 테이블
     room = { code: null, name: '내 테이블', owner: true };
@@ -224,7 +228,7 @@ function roomSheet(room, rooms) {
     <button data-m="code">초대 코드로 들어가기</button></div>`);
   s.el.querySelectorAll('[data-r]').forEach((x) => (x.onclick = () => { s.close(); st.setRoom(x.dataset.r); sessionStorage.removeItem('juwo.focus'); tableCache = null; render(); }));
   s.el.querySelector('[data-m="new"]').onclick = async () => {
-    const nm = prompt('방 이름(비우면 "내 이름의 테이블")', '');
+    const nm = prompt('방 이름(비우면 "내 이름의 테이블")', `${st.me().nick}의 테이블`);
     if (nm === null) return; s.close();
     try { await st.createRoom(nm); sessionStorage.removeItem('juwo.focus'); tableCache = null; toast('방을 만들었어요. 친구를 초대해 보세요'); render(); } catch (e) { toast(e.message || '방을 못 만들었어요'); }
   };
