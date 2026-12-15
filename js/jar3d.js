@@ -15,15 +15,16 @@ export const SLOTS = Array.from({ length: 12 }, (_, k) => {
   return { x: Math.sin(a) * r, y: .5 + k * .108 + (rand(k + 30) - .5) * .05, z: Math.cos(a) * r, ry: a, rx: .1 + rand(k + 60) * .1, rz: (rand(k + 90) - .5) * .5 };
 });
 
-export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null } = {}) {
-  box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
-  let THREE;
+async function loadThree() {
   try {
-    THREE = await import('three');
+    const T = await import('three');
     const t = document.createElement('canvas');
-    if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('webgl');
-  } catch (e) { return mountFlat(box, { pieces, guest, onPick, sealed, flipId, onFlipped }); }
+    return (t.getContext('webgl2') || t.getContext('webgl')) ? T : null;
+  } catch { return null; }
+}
 
+// 캔버스·카메라·조명·그리기 고리(일이 있을 때만 그린다). 병 하나(mountJar)와 테이블(mountTable)이 같이 쓴다
+function makeHost(THREE, box) {
   // 약한 폰(메모리 4GB 이하 또는 코어 4개 이하)은 처음부터 픽셀비 1.5까지만. 픽셀비 2 이상이면 계단이 안 보여 안티에일리어싱을 끈다
   const weak = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
   let dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2);
@@ -31,11 +32,43 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   renderer.setPixelRatio(dpr);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(css('--bg'));
-  const camera = new THREE.PerspectiveCamera(28, 1, .1, 50);
+  const camera = new THREE.PerspectiveCamera(28, 1, .1, 80);
   scene.add(new THREE.AmbientLight(0xF5EDE2, 1.55));
   const sun = new THREE.DirectionalLight(0xFFF6E8, 1.5); sun.position.set(3, 6, 5); scene.add(sun);
+  const H = { renderer, scene, camera, anims: [], jars: [], raf: 0, step: null, busy: () => false, frame: () => {}, dead: false };
+  let lastT = 0, slow = 0;
+  H.wake = () => { if (!H.raf) H.raf = requestAnimationFrame(loop); };
+  function loop(t) {
+    H.raf = 0;
+    const dt = lastT ? t - lastT : 16; lastT = t;
+    if (dt > 50 && dt < 1000) { if (++slow > 12 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); H.jars.forEach((j) => (j.edges.visible = false)); H.fit(); } } else if (dt < 34) slow = 0; // 연달아 버벅이면 화질 낮춤
+    for (const j of H.jars) if (!j.dragging && Math.abs(j.vel) > .0004) { j.root.rotation.y += j.vel * dt; j.vel *= Math.pow(.93, dt / 16); }
+    H.step?.(dt);
+    for (let i = H.anims.length - 1; i >= 0; i--) if (H.anims[i](t)) H.anims.splice(i, 1);
+    renderer.render(scene, camera);
+    if (H.jars.some((j) => j.dragging || Math.abs(j.vel) > .0004) || H.anims.length || H.busy()) H.raf = requestAnimationFrame(loop); else lastT = 0;
+  }
+  H.fit = () => {
+    const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; H.frame(); camera.updateProjectionMatrix(); H.wake();
+  };
+  box.innerHTML = ''; box.appendChild(renderer.domElement);
+  const ro = new ResizeObserver(H.fit); ro.observe(box);
+  H.dispose = () => {
+    if (H.dead) return; H.dead = true;
+    H.jars.forEach((j) => (j.dead = true));
+    cancelAnimationFrame(H.raf); H.raf = -1; ro.disconnect();
+    scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); });
+    renderer.dispose();
+  };
+  return H;
+}
 
-  const root = new THREE.Group(); scene.add(root);
+// 병 하나(유리·마개·그림자·조각)를 만든다. group = 자리(테이블에서 움직임), root = 손으로 돌리는 몸통
+function buildJar(THREE, { pieces = [], full = false, guest = false, sealed = null, flipId = null, onFlipped = null, w = 384 }, H) {
+  const { anims, wake } = H;
+  const J = { vel: 0, dragging: false, meshes: [], pieces };
+  const group = new THREE.Group(), root = new THREE.Group(); group.add(root);
   // 병: 옆면 10각 선반(lathe), 플랫 셰이딩
   const prof = [[0, 0], [.98, 0], [1.1, .14], [1.12, 2.0], [1.0, 2.32], [.64, 2.56], [.6, 2.82], [.7, 2.88], [.7, 3.0], [.6, 3.02]].map(([x, y]) => new THREE.Vector2(x, y));
   const geo = new THREE.LatheGeometry(prof, 10);
@@ -48,7 +81,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   root.add(back, front, edges);
   // 바닥 그림자: 납작한 10각형 한 장(돌지 않음)
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.35, 10), new THREE.MeshBasicMaterial({ color: css('--ink'), transparent: true, opacity: .07, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .002; scene.add(shadow);
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .004; group.add(shadow);
   // 마개: 각진 원뿔대(다 찼을 때만)
   const cork = new THREE.Mesh(new THREE.CylinderGeometry(.74, .6, .34, 8), new THREE.MeshLambertMaterial({ color: css('--cork'), flatShading: true }));
   cork.position.y = 3.0; cork.visible = full; root.add(cork);
@@ -56,73 +89,44 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
   // 조각
   const paper = new THREE.MeshLambertMaterial({ color: 0xFBF8F3 });
   const edgeMat = new THREE.MeshLambertMaterial({ color: 0xEDE6DC });
-  const meshes = [];
+  const toTex = (cv) => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex; };
   let sealedN = 0;   // 봉인 조각 수: 5번째부터는 조용한 무늬로
   function makePiece(p, i, latest) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // 앞면은 조명 없이 사진 색 그대로(읽히게)
     const m = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PD), [edgeMat, edgeMat, edgeMat, edgeMat, mat, paper]);
     m.userData = { id: p.id, slot: i, latest, p };
     place(m, i, latest);
-    const toTex = (cv) => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex; };
-    const face = () => paintPolaroid(p, { guest: typeof guest === "function" ? guest(p) : guest, latest, w: 384 }).then(toTex);
+    const face = () => paintPolaroid(p, { guest: typeof guest === 'function' ? guest(p) : guest, latest, w }).then(toTex);
     const isFlip = p.id === flipId;
     if (isFlip || sealed?.(p)) {  // 안 연 익명 조각은 뒷면(봉인)을 보인다
       const quiet = ++sealedN > 4;
-      m.userData.ready = paintSeal({ w: 384, quiet }).then((cv) => { mat.map = toTex(cv); mat.needsUpdate = true; wake(); });
+      m.userData.ready = paintSeal({ w, quiet }).then((cv) => { if (!J.dead) { mat.map = toTex(cv); mat.needsUpdate = true; wake(); } });
       if (isFlip) m.userData.face = face();
     } else {
-      m.userData.ready = face().then((tex) => { mat.map = tex; mat.needsUpdate = true; wake(); });
+      m.userData.ready = face().then((tex) => { if (J.dead) return tex.dispose(); mat.map = tex; mat.needsUpdate = true; wake(); });
     }
-    root.add(m); meshes.push(m);
+    root.add(m); J.meshes.push(m);
     return m;
   }
   function place(m, i, latest) {
     const s = SLOTS[i % 12]; m.position.set(s.x, s.y, s.z); m.rotation.set(s.rx, s.ry, s.rz, 'YXZ'); m.scale.setScalar(latest ? 1.3 : 1);
   }
-  pieces.slice(-12).forEach((p, i, a) => makePiece(p, i, i === a.length - 1));
-
-  // 크기 맞추기
-  box.innerHTML = ''; box.appendChild(renderer.domElement);
-  // 저사양 폰에서 GPU가 컨텍스트를 거둬 가면 납작한 병으로 바꾼다(이후 넣기·마개도 납작한 쪽으로)
-  let flat = null;
-  renderer.domElement.addEventListener('webglcontextlost', async (e) => {
-    e.preventDefault(); if (flat) return;
-    const all = meshes.map((m) => pieces.find((p) => p.id === m.userData.id) || m.userData.p).filter(Boolean);
-    dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick, sealed: (p) => sealed?.(p) && p.id !== flipId });
-  });
-  function fit() {
-    const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h;
-    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const d = Math.max((cork.visible ? 4.0 : 3.55) / 2 / t, 2.75 / 2 / (t * camera.aspect));
-    const cy = cork.visible ? 1.6 : 1.4; camera.position.set(0, cy + d * .2, d); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+  function setPieces(ps) {
+    for (const m of J.meshes) { root.remove(m); m.geometry.dispose(); m.material[4].map?.dispose(); m.material[4].dispose(); }
+    J.meshes = []; J.pieces = ps; sealedN = 0;
+    ps.slice(-12).forEach((p, i, a) => makePiece(p, i, i === a.length - 1));
     wake();
   }
-  const ro = new ResizeObserver(fit); ro.observe(box);
+  setPieces(pieces);
 
-  // 그리기: 일이 있을 때만
-  const anims = []; let vel = 0, dragging = false, raf = 0, slow = 0, lastT = 0;
-  function wake() { if (!raf) raf = requestAnimationFrame(loop); }
-  function loop(t) {
-    raf = 0;
-    const dt = lastT ? t - lastT : 16; lastT = t;
-    if (dt > 50 && dt < 1000) { if (++slow > 12 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); edges.visible = false; fit(); } } else if (dt < 34) slow = 0; // 연달아 버벅이면 화질 낮춤
-    if (!dragging && Math.abs(vel) > .0004) { root.rotation.y += vel * dt; vel *= Math.pow(.93, dt / 16); }
-    for (let i = anims.length - 1; i >= 0; i--) if (anims[i](t)) anims.splice(i, 1);
-    renderer.render(scene, camera);
-    if (dragging || Math.abs(vel) > .0004 || anims.length) raf = requestAnimationFrame(loop); else lastT = 0;
-  }
-
-  // 손가락으로 돌리기 + 탭으로 조각 고르기
-  // 병을 돌려 i번 자리를 앞으로(ms 동안). 돌린 양을 돌려준다
+  // 병을 돌려 i번 자리를 앞으로(ms 동안)
   function faceSlot(i, ms) {
     const want = -SLOTS[i % 12].ry, cur = root.rotation.y;
     const turn = ((want - cur) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
     if (!ms) { root.rotation.y = cur + turn; return; }
-    const s0 = performance.now(); vel = 0;
+    const s0 = performance.now(); J.vel = 0;
     anims.push((t) => { const k = Math.min((t - s0) / ms, 1); root.rotation.y = cur + turn * (1 - Math.pow(1 - k, 3)); return k >= 1; });
   }
-
   // 언락한 익명 조각: 그 자리에서 살짝 들렸다가 휙 뒤집혀 사진이 나온다(280 + 340ms)
   async function flip(m) {
     const [newTex] = await Promise.all([m.userData.face, m.userData.ready]);
@@ -144,55 +148,23 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     });
     wake();
   }
-
-  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
-  let sx = 0, lx = 0, lt = 0, t0 = 0, moved = 0;
-  const el = renderer.domElement;
-  el.addEventListener('pointerdown', (e) => { dragging = true; sx = lx = e.clientX; lt = t0 = performance.now(); moved = 0; vel = 0; try { el.setPointerCapture(e.pointerId); } catch {} wake(); });
-  el.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const now = performance.now(), dx = e.clientX - lx; moved = Math.max(moved, Math.abs(e.clientX - sx));
-    root.rotation.y += dx * .011; vel = dx * .011 / Math.max(now - lt, 8); lx = e.clientX; lt = now;
-    if (moved > 8) box.querySelector('.hint')?.style.setProperty('opacity', '0');
-    wake();
-  });
-  const up = (e) => {
-    if (!dragging) return; dragging = false;
-    if (performance.now() - lt > 90 || reduced()) vel = 0;  // 동작 줄이기면 손을 떼는 순간 멈춘다(관성 없음)
-    if (moved < 8 && performance.now() - t0 < 400 && onPick) {
-      const r = el.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(v2, camera); const hit = ray.intersectObjects(meshes)[0];
-      if (hit) onPick(hit.object.userData.id);
-    }
-    wake();
-  };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-
-  if (nudge && !reduced()) { // 첫 방문 한 번만: 9도 까딱
-    const st = performance.now() + 500;
-    anims.push((t) => { const k = Math.min(Math.max((t - st) / 900, 0), 1); root.rotation.y = Math.sin(k * Math.PI * 2) * .16 * (1 - k); return k >= 1; });
-  }
-  fit();
-  const fm = flipId && meshes.find((mm) => mm.userData.id === flipId);
-  if (fm) flip(fm);
-
+  function flipNow() { const fm = flipId && J.meshes.find((mm) => mm.userData.id === flipId); if (fm) flip(fm); }
   // 조각 넣기: 병 입구 위에서 툭 떨어져 한 번 튀고 멈춤(380 + 220 + 140ms)
   function drop(p, o = {}) {
-    if (flat) return flat.drop(p, o);
     const { onLand } = o;
-    const old = meshes.find((m) => m.userData.latest);
+    const old = J.meshes.find((m) => m.userData.latest);
     if (old) { old.userData.latest = false; const s0 = performance.now(); anims.push((t) => { const k = Math.min((t - s0) / 200, 1); old.scale.setScalar(1.3 - .3 * k); return k >= 1; }); }
-    const i = meshes.length % 12;
+    const i = J.meshes.length % 12;
     const m = makePiece(p, i, true);
     // 새 조각이 앞쪽에 오게 병을 돌려 둔다
-    const target = SLOTS[i]; const want = -target.ry; let cur = root.rotation.y;
+    const target = SLOTS[i]; const want = -target.ry; const cur = root.rotation.y;
     const turn = ((want - cur) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
     if (reduced()) { root.rotation.y = cur + turn; onLand?.(); wake(); return; }
     const end = { x: m.position.x, y: m.position.y, z: m.position.z, rx: m.rotation.x, rz: m.rotation.z };
     const tilt = (Math.random() - .5) * .2;
     const s0 = performance.now() + 260, A = 380, B = 220, C = 140;
     m.position.set(0, 3.9, 0); m.rotation.x = .9; m.rotation.z = tilt;
-    vel = 0;
+    J.vel = 0;
     anims.push((t) => { const k = Math.min((t - s0 + 260) / 260, 1); const e = 1 - Math.pow(1 - k, 3); root.rotation.y = cur + turn * e; return k >= 1; });
     anims.push((t) => {
       const u = t - s0;
@@ -212,15 +184,196 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     anims.push((t) => { const k = Math.min((t - s0) / 300, 1); root.rotation.z = amp * Math.sin(k * Math.PI * 2.5) * (1 - k) * (1 - k); if (k >= 1) root.rotation.z = 0; return k >= 1; });
   }
   function closeLid(after) {
-    if (flat) return flat.closeLid(after);
-    cork.visible = true; fit();
+    cork.visible = true; H.fit();
     if (reduced()) { after?.(); wake(); return; }
     const s0 = performance.now(); cork.position.y = 4.2;
     anims.push((t) => { const k = Math.min((t - s0) / 420, 1); cork.position.y = 4.2 - 1.2 * k * k; if (k >= 1) { navigator.vibrate?.(18); knock(.03); after?.(); return true; } return false; });
     wake();
   }
-  function dispose() { cancelAnimationFrame(raf); raf = -1; ro.disconnect(); renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); }); }
-  return { drop, closeLid, dispose, count: () => meshes.length };
+  function nudge() { // 첫 방문 한 번만: 9도 까딱
+    if (reduced()) return;
+    const s0 = performance.now() + 500;
+    anims.push((t) => { const k = Math.min(Math.max((t - s0) / 900, 0), 1); root.rotation.y = Math.sin(k * Math.PI * 2) * .16 * (1 - k); return k >= 1; });
+    wake();
+  }
+  return Object.assign(J, { group, root, cork, edges, drop, closeLid, flipNow, setPieces, nudge });
+}
+
+// 손가락으로 병 돌리기 + 탭으로 조각 고르기(pointer 사건 한 묶음). 병 하나 화면과 테이블 가운데 병이 같이 쓴다
+function spinner(THREE, H) {
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), el = H.renderer.domElement;
+  let jar = null, sx = 0, lx = 0, lt = 0, t0 = 0, moved = 0;
+  return {
+    down(e, j) { jar = j; jar.dragging = true; sx = lx = e.clientX; lt = t0 = performance.now(); moved = 0; jar.vel = 0; H.wake(); },
+    move(e, box) {
+      if (!jar) return;
+      const now = performance.now(), dx = e.clientX - lx; moved = Math.max(moved, Math.abs(e.clientX - sx));
+      jar.root.rotation.y += dx * .011; jar.vel = dx * .011 / Math.max(now - lt, 8); lx = e.clientX; lt = now;
+      if (moved > 8) box.querySelector('.hint:not(.empty)')?.style.setProperty('opacity', '0');
+      H.wake();
+    },
+    up(e, onPick) {
+      if (!jar) return; const j = jar; jar = null; j.dragging = false;
+      if (performance.now() - lt > 90 || reduced()) j.vel = 0;  // 동작 줄이기면 손을 떼는 순간 멈춘다(관성 없음)
+      if (moved < 8 && performance.now() - t0 < 400 && onPick) {
+        const r = el.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(v2, H.camera); const hit = ray.intersectObjects(j.meshes)[0];
+        if (hit) onPick(hit.object.userData.id);
+      }
+      H.wake();
+    },
+  };
+}
+
+export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null } = {}) {
+  box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
+  const THREE = await loadThree();
+  if (!THREE) return mountFlat(box, { pieces, guest, onPick, sealed, flipId, onFlipped });
+  const H = makeHost(THREE, box), { camera } = H;
+  const jar = buildJar(THREE, { pieces, full, guest, sealed, flipId, onFlipped }, H);
+  H.scene.add(jar.group); H.jars.push(jar);
+  H.frame = () => {
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max((jar.cork.visible ? 4.0 : 3.55) / 2 / t, 2.75 / 2 / (t * camera.aspect));
+    const cy = jar.cork.visible ? 1.6 : 1.4; camera.position.set(0, cy + d * .2, d); camera.lookAt(0, cy, 0);
+  };
+  // 저사양 폰에서 GPU가 컨텍스트를 거둬 가면 납작한 병으로 바꾼다(이후 넣기·마개도 납작한 쪽으로)
+  let flat = null;
+  const el = H.renderer.domElement;
+  el.addEventListener('webglcontextlost', async (e) => {
+    e.preventDefault(); if (flat) return;
+    const all = jar.meshes.map((m) => m.userData.p);
+    H.dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick, sealed: (p) => sealed?.(p) && p.id !== flipId });
+  });
+  const sp = spinner(THREE, H);
+  el.addEventListener('pointerdown', (e) => { try { el.setPointerCapture(e.pointerId); } catch {} sp.down(e, jar); });
+  el.addEventListener('pointermove', (e) => sp.move(e, box));
+  const up = (e) => sp.up(e, onPick);
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  if (nudge) jar.nudge();
+  H.fit();
+  jar.flipNow();
+  return {
+    drop: (p, o) => (flat ? flat.drop(p, o) : jar.drop(p, o)),
+    closeLid: (f) => (flat ? flat.closeLid(f) : jar.closeLid(f)),
+    dispose: () => (flat ? flat.dispose() : H.dispose()),
+    count: () => (flat ? flat.count() : jar.meshes.length),
+  };
+}
+
+// 원형 테이블: 친구들 병이 둥근 테이블 둘레에 놓이고, 가운데 병이 크게·양옆 병이 작게 걸쳐 보인다.
+// 테이블(병 바깥)을 옆으로 밀면 테이블이 돌아 옆 친구 병이 앞으로 온다(일기 책장과 같은 손맛). 가운데 병 몸통을 밀면 그 병만 돈다.
+// items: [{ code, pieces, guest, sealed, flipId, onFlipped }]. 친구 셋 이상이면 끝없이 돈다.
+export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge = false }) {
+  box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
+  const THREE = await loadThree();
+  const n = items.length;
+  let active = index;
+  if (!THREE) {   // WebGL 없는 폰: 가운데 병만 납작하게, 옮길 때는 다시 그린다
+    let flat = await mountFlat(box, { ...items[index], onPick: (id) => onPick?.(active, id) });
+    return {
+      focus: async (k) => { active = ((k % n) + n) % n; flat = await mountFlat(box, { ...items[active], onPick: (id) => onPick?.(active, id) }); onFocus?.(active); },
+      setPieces: async (k, ps) => { items[k].pieces = ps; if (k === active) flat = await mountFlat(box, { ...items[k], onPick: (id) => onPick?.(active, id) }); },
+      drop: (p, o) => flat.drop(p, o), closeLid: (f) => flat.closeLid(f), dispose() {}, active: () => active,
+    };
+  }
+  const H = makeHost(THREE, box), { camera } = H, el = H.renderer.domElement;
+  const wrap = n >= 3, R = 3.3, A = .7;
+  const mod = (k) => ((k % n) + n) % n;
+  let pos = index, target = index, sliding = false;
+  const jars = new Array(n).fill(null);
+  // 테이블 윗면: 각진 24각 판 하나(병과 같이 돈다)
+  const top = new THREE.Mesh(new THREE.CircleGeometry(R + 1.5, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(css('--bg')).multiplyScalar(.92) }));
+  top.material.depthWrite = false; top.renderOrder = -1;
+  top.rotation.x = -Math.PI / 2; top.position.set(0, -.02, -R); H.scene.add(top);
+  const rel = (i) => { let d = i - pos; if (wrap) d = mod(d + n / 2) - n / 2; return d; };
+  function ensure(i) {
+    if (!jars[i]) { const j = buildJar(THREE, { ...items[i], w: 256 }, H); jars[i] = j; H.jars.push(j); H.scene.add(j.group); if (i === index) j.flipNow(); }
+    return jars[i];
+  }
+  function layout() {
+    for (let i = 0; i < n; i++) {
+      const d = rel(i), ad = Math.abs(d);
+      if (ad > 1.55) { if (jars[i]) jars[i].group.visible = false; continue; }
+      const j = ensure(i), th = d * A;
+      j.group.visible = true;
+      j.group.position.set(R * Math.sin(th), 0, R * (Math.cos(th) - 1));
+      j.group.rotation.y = th;
+      j.group.scale.setScalar(1 - .2 * Math.min(ad, 1));
+    }
+    top.rotation.z = pos * A;
+  }
+  H.frame = () => {
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max(3.9 / 2 / t, 1.48 / (t * camera.aspect));
+    camera.position.set(0, 1.4 + d * .42, d); camera.lookAt(0, 1.15, -.4);
+  };
+  function settle() {
+    const k = mod(Math.round(pos));
+    if (k !== active) { const prev = jars[active]; if (prev) { prev.vel = 0; } active = k; onFocus?.(k); }
+  }
+  H.step = (dt) => {
+    if (sliding || pos === target) return;
+    pos += (target - pos) * (1 - Math.exp(-dt / 80));
+    if (Math.abs(target - pos) < .002) { pos = target; settle(); }
+    layout();
+  };
+  H.busy = () => sliding || pos !== target;
+
+  const v3 = new THREE.Vector3();
+  const proj = (x, y, z) => { v3.set(x, y, z).project(camera); const r = el.getBoundingClientRect(); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height }; };
+  const slotPx = () => Math.max(60, proj(R * Math.sin(A), 1.4, R * (Math.cos(A) - 1)).x - proj(0, 1.4, 0).x);
+  const onCenter = (e) => { const l = proj(-1.05, 1.5, 0), r = proj(1.05, 1.5, 0), t = proj(0, 3.05, 0), b = proj(0, 0, 1.1); return e.clientX > l.x && e.clientX < r.x && e.clientY > t.y && e.clientY < b.y; };
+  const sp = spinner(THREE, H);
+  let mode = null, sx = 0, lx = 0, lt = 0, t0 = 0, p0 = 0, vx = 0, moved = 0;
+  el.addEventListener('pointerdown', (e) => {
+    try { el.setPointerCapture(e.pointerId); } catch {}
+    if (!sliding && pos === target && onCenter(e)) { mode = 'spin'; return sp.down(e, ensure(active)); }
+    mode = 'slide'; sliding = true; p0 = pos; sx = lx = e.clientX; lt = t0 = performance.now(); vx = 0; moved = 0; H.wake();
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (mode === 'spin') return sp.move(e, box);
+    if (mode !== 'slide') return;
+    const now = performance.now(); moved = Math.max(moved, Math.abs(e.clientX - sx));
+    vx = (e.clientX - lx) / Math.max(now - lt, 8); lx = e.clientX; lt = now;
+    let np = p0 - (e.clientX - sx) / slotPx();
+    if (!wrap) { if (np < 0) np *= .3; if (np > n - 1) np = n - 1 + (np - n + 1) * .3; }   // 끝에서는 고무줄처럼
+    pos = np; layout();
+    if (moved > 8) box.querySelector('.hint:not(.empty)')?.style.setProperty('opacity', '0');
+    H.wake();
+  });
+  const up = (e) => {
+    if (mode === 'spin') { mode = null; return sp.up(e, (id) => onPick?.(active, id)); }
+    if (mode !== 'slide') return; mode = null; sliding = false;
+    const base = Math.round(p0);
+    if (moved < 8 && performance.now() - t0 < 400) {   // 톡: 옆 병을 누르면 그 병이 앞으로
+      const c = proj(0, 1.5, 0).x, half = Math.abs(proj(1.05, 1.5, 0).x - c);
+      if (Math.abs(e.clientX - c) > half) target = base + (e.clientX < c ? -1 : 1);
+      else target = base;
+    } else {
+      if (performance.now() - lt > 90) vx = 0;
+      const fling = Math.max(-.8, Math.min(.8, -vx * 180 / slotPx()));
+      target = Math.max(base - 1, Math.min(base + 1, Math.round(pos + fling)));
+    }
+    if (!wrap) target = Math.max(0, Math.min(n - 1, target));
+    if (target === pos) settle();
+    H.wake();
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  let lost = false;
+  el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (lost) return; lost = true; H.dispose(); mountFlat(box, { ...items[active], onPick: (id) => onPick?.(active, id) }); });
+
+  layout(); H.fit();
+  if (nudge) ensure(active).nudge();
+  return {
+    // 옆 병으로(이름 줄을 눌렀을 때): 가까운 쪽으로 돈다
+    focus(k) { const d = wrap ? mod(k - Math.round(pos) + n / 2) - n / 2 : k - Math.round(pos); target = Math.round(pos) + Math.round(d); if (target === pos) settle(); H.wake(); },
+    setPieces(k, ps) { items[k].pieces = ps; if (jars[k]) jars[k].setPieces(ps); },
+    drop: (p, o) => ensure(active).drop(p, o),
+    closeLid: (f) => ensure(active).closeLid(f),
+    dispose: () => H.dispose(),
+    active: () => active,
+  };
 }
 
 // WebGL이 안 되는 폰: 각진 병 모양 칸 안에 조각을 납작하게 늘어놓는다

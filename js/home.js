@@ -1,5 +1,5 @@
 import * as st from './store.js';
-import { mountJar } from './jar3d.js';
+import { mountTable } from './jar3d.js';
 import { esc, go, toast, onLeave, ICON, share, copy, linkOf, render, dropIncoming, sheet, iga } from './ui.js';
 import { openWallet } from './piece.js';
 import { photoSrc } from './photos.js';
@@ -93,36 +93,30 @@ export async function homeRoute(view, q) {
   const me = st.me();
   if (!me) return go('#/start');
   const tab = q === 'cal' ? 'cal' : q === 'vault' ? 'vault' : 'jar';
-  if (!tableCache || st.mode !== 'remote') await loadTable(); else loadTable().then((t) => { if (location.hash === '' || location.hash === '#/') { const a = JSON.stringify(t.members.map((m) => m.code)), b = JSON.stringify(view.dataset.mem || ''); if (view.dataset.mem && a !== view.dataset.mem) render(); } });
+  if (!tableCache || st.mode !== 'remote') await loadTable(); else loadTable().then((t) => { if (location.hash === '' || location.hash === '#/') { const a = JSON.stringify(t.members.map((m) => m.code)); if (view.dataset.mem && a !== view.dataset.mem) render(); } });
   const { room, rooms, members } = tableCache;
   let i = tab === 'jar' ? focusIdx(members) : 0;
-  const cur = members[i], mineNow = cur.code === me.code;
-  let b = st.bottle(cur.code);
+  let cur = members[i];
+  const cached = (m) => st.bottle(m.code);
+  let b = cached(cur);
   if (!cur.ex && (st.mode === 'remote' || !b)) {
     if (!b || !b.jars.length) view.innerHTML = '<section class="screen start"><p class="sub" style="text-align:center">병 꺼내는 중…</p></section>';
     try { b = await st.loadBottle(cur.code) || b; } catch (e) { if (!b) { view.innerHTML = `<section class="screen start"><h1>병을 못 열었어요</h1><p class="sub">${esc(e.message)}</p><button class="big" onclick="location.reload()">다시 열기</button></section>`; return; } toast(e.message); }
     if (!['', '#/', '#/cal', '#/vault'].includes(location.hash)) return;   // 기다리는 사이 다른 화면으로 갔으면 그리지 않는다
   }
-  if (!b) { if (mineNow) { view.innerHTML = '<section class="screen start"><h1>내 병이 이 폰에 없어요</h1><a class="link" href="#/start">새 병 만들기</a></section>'; return; } setFocus(me.code); return render(); }
+  if (!b) { if (cur.code === me.code) { view.innerHTML = '<section class="screen start"><h1>내 병이 이 폰에 없어요</h1><a class="link" href="#/start">새 병 만들기</a></section>'; return; } setFocus(me.code); return render(); }
   await st.resolvePhotos(b.jars.flatMap((j) => j.pieces));
-  const jar = st.currentJar(b);
-  const fulls = mineNow ? st.fullJars(b) : [];
-  const sealedN = mineNow ? jar.pieces.filter((p) => p.anon && !st.from(p)).length : 0;
-  const showPt = st.points() > 0 || sealedN > 0;
-  const n = members.length, prev = n > 1 ? members[(i - 1 + n) % n] : null, next = n > 2 ? members[(i + 1) % n] : null;
-  const nb = (m, side) => m ? `<button class="nb nb-${side}" data-step="${side === 'l' ? -1 : 1}" aria-label="${esc(m.nick)}의 병 보기"><i class="mini"></i><b>${esc(m.me ? '나' : m.nick)}</b><small>${m.ex ? '예시' : m.n + '/12'}</small></button>` : '';
+  const n = members.length;
   view.dataset.mem = JSON.stringify(members.map((m) => m.code));
   view.innerHTML = `<section class="screen home table">
     <div class="top"><button class="roomsw" id="room" aria-label="방 바꾸기·만들기"><b>${esc(room.name)}</b><span aria-hidden="true">▾</span></button>
-      ${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}
-      ${mineNow && jar.pieces.length ? `<button class="pill" id="story" aria-label="9:16 유리병 카드 저장">저장</button>` : ''}
+      <span class="tright"></span>
       <button class="ic" id="more" aria-label="더보기"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
-    <div class="subbar"><div class="nm">${mineNow ? '내' : esc(iga(cur.nick).replace(/[이가]$/, '') + '의')} 병 <small class="cnt">${jar.pieces.length}/12</small>${cur.ex ? '<small class="ex">예시</small>' : ''}</div>
-      ${mineNow ? `<div class="toggle"><button class="${tab === 'jar' ? 'on' : ''}" data-t="jar">병</button><button class="${tab === 'cal' ? 'on' : ''}" data-t="cal">달력</button><button class="${tab === 'vault' ? 'on' : ''}" data-t="vault">보관함${fulls.length ? ` ${fulls.length}` : ''}</button></div>` : ''}</div>
-    ${tab === 'jar' ? `<div class="stage">${nb(prev, 'l')}<div class="jarbox" id="jb"></div>${nb(next, 'r')}</div>
-    <div class="ring" id="ring">${members.map((m, k) => `<button class="${k === i ? 'on' : ''}" data-k="${k}"><i class="dot"></i>${esc(m.me ? '나' : m.nick)}${m.ex ? '<small>예시</small>' : ''}</button>`).join('')}</div>`
+    <div class="subbar"></div>
+    ${tab === 'jar' ? `<div class="stage"><div class="jarbox" id="jb"></div></div>
+    <div class="ring" id="ring">${members.map((m, k) => `<button data-k="${k}"><i class="dot"></i>${esc(m.me ? '나' : m.nick)}${m.ex ? '<small>예시</small>' : ''}</button>`).join('')}</div>`
     : tab === 'cal' ? calendar(b) : vault(b)}
-    <div class="foot"><button class="big" id="go">${mineNow || cur.ex ? (room.code ? '방에 친구 초대하기' : '방 만들고 친구 초대하기') : `${esc(cur.nick)} 병에 주워다 주기`}</button></div>
+    <div class="foot"><button class="big" id="go"></button></div>
   </section>`;
   const invite = async () => {
     let code = room.code;
@@ -130,19 +124,30 @@ export async function homeRoute(view, q) {
     share({ title: '주워왔어', text: `'${room.code ? room.name : me.nick + '의 테이블'}'에 내 병 옆자리 비워 놨어. 너 병도 올려 줘`, url: st.tableLink(code) });
     if (!room.code) render();
   };
-  view.querySelectorAll('.toggle button').forEach((x) => (x.onclick = () => go(x.dataset.t === 'cal' ? '#/cal' : x.dataset.t === 'vault' ? '#/vault' : '#/')));
-  view.querySelector('#pt')?.addEventListener('click', () => openWallet());
-  view.querySelector('#story')?.addEventListener('click', () => go('#/card'));
-  view.querySelector('#go').onclick = () => (mineNow || cur.ex ? invite() : go('#/b/' + cur.code));
-  view.querySelectorAll('[data-invite]').forEach((x) => (x.onclick = invite));
-  const turn = (step) => { setFocus(members[(i + step + n) % n].code); render(); };
-  view.querySelectorAll('[data-step]').forEach((x) => (x.onclick = () => turn(+x.dataset.step)));
-  view.querySelectorAll('#ring [data-k]').forEach((x) => (x.onclick = () => { setFocus(members[+x.dataset.k].code); render(); }));
-  // 멤버 줄을 옆으로 밀어도 테이블이 돈다(가운데 병 위 끌기는 병 돌리기)
-  const ring = view.querySelector('#ring'); let sx = null;
-  ring?.addEventListener('pointerdown', (e) => { sx = e.clientX; });
-  ring?.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40 && n > 1) turn(dx < 0 ? 1 : -1); });
-  ring?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  // 머리줄·아래 버튼·이름 줄을 지금 보는 병에 맞춘다(테이블이 돌 때마다 이것만 다시 칠한다)
+  const box = view.querySelector('#jb');
+  function head(bb) {
+    const mineNow = cur.code === me.code;
+    const jar = bb ? st.currentJar(bb) : { pieces: Array.from({ length: cur.n || 0 }) };
+    const fulls = mineNow && bb ? st.fullJars(bb) : [];
+    const sealedN = mineNow ? jar.pieces.filter((p) => p.anon && !st.from(p)).length : 0;
+    const showPt = st.points() > 0 || sealedN > 0;
+    view.querySelector('.tright').innerHTML = `${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}${mineNow && jar.pieces.length ? '<button class="pill" id="story" aria-label="9:16 유리병 카드 저장">저장</button>' : ''}`;
+    view.querySelector('.subbar').innerHTML = `<div class="nm">${mineNow ? '내' : esc(iga(cur.nick).replace(/[이가]$/, '') + '의')} 병 <small class="cnt">${jar.pieces.length}/12</small>${cur.ex ? '<small class="ex">예시</small>' : ''}</div>
+      ${mineNow ? `<div class="toggle"><button class="${tab === 'jar' ? 'on' : ''}" data-t="jar">병</button><button class="${tab === 'cal' ? 'on' : ''}" data-t="cal">달력</button><button class="${tab === 'vault' ? 'on' : ''}" data-t="vault">보관함${fulls.length ? ` ${fulls.length}` : ''}</button></div>` : ''}`;
+    view.querySelectorAll('.toggle button').forEach((x) => (x.onclick = () => go(x.dataset.t === 'cal' ? '#/cal' : x.dataset.t === 'vault' ? '#/vault' : '#/')));
+    view.querySelector('#pt')?.addEventListener('click', () => openWallet());
+    view.querySelector('#story')?.addEventListener('click', () => go('#/card'));
+    view.querySelector('#go').textContent = mineNow || cur.ex ? (room.code ? '방에 친구 초대하기' : '방 만들고 친구 초대하기') : `${cur.nick} 병에 주워다 주기`;
+    view.querySelectorAll('#ring [data-k]').forEach((x) => x.classList.toggle('on', +x.dataset.k === i));
+    view.querySelector('#ring .on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    if (box) {
+      box.querySelector('.hint.empty')?.remove();
+      if (bb && !jar.pieces.length) box.insertAdjacentHTML('beforeend', mineNow ? '<div class="hint empty">내 병은 내가 못 채워요.<br>친구를 초대하면 내 생각나는 걸 넣어 줘요.</div>' : `<div class="hint empty">아직 빈 병이에요.<br>${esc(cur.nick)} 생각나는 걸 처음 넣어 주세요.</div>`);
+    }
+  }
+  head(b);
+  view.querySelector('#go').onclick = () => (cur.code === me.code || cur.ex ? invite() : go('#/b/' + cur.code));
   view.querySelector('#room').onclick = () => roomSheet(room, rooms);
   view.querySelector('#more').onclick = () => {
     const s = sheet(`<div class="menu">
@@ -162,24 +167,53 @@ export async function homeRoute(view, q) {
   };
   view.querySelectorAll('[data-full]').forEach((x) => (x.onclick = () => go('#/full/' + x.dataset.full)));
   view.querySelectorAll('[data-p]').forEach((x) => (x.onclick = () => go('#/p/' + x.dataset.p)));
-  if (tab === 'jar') {
-    const box = view.querySelector('#jb');
-    const firstTime = mineNow && !localStorage.getItem('juwo.nudged');
-    let api, stop = null;
-    const flipId = mineNow ? sessionStorage.getItem('juwo.flip') : null; if (flipId) sessionStorage.removeItem('juwo.flip');
-    mountJar(box, {
-      pieces: jar.pieces, guest: !mineNow, onPick: (id) => (cur.ex ? toast('예시 병이에요. 친구가 들어오면 진짜 병이 놓여요') : go(mineNow ? '#/p/' + id : '#/b/' + cur.code)), nudge: !flipId && firstTime && jar.pieces.length > 0,
-      sealed: (p) => p.anon && !st.from(p),
-      flipId, onFlipped: () => { if (box.isConnected) go('#/p/' + flipId); },
-    }).then((a) => {
-      api = a;
-      if (!box.isConnected) return a.dispose();
-      if (jar.pieces.length > 1 && firstTime) { box.insertAdjacentHTML('beforeend', '<div class="hint">병을 밀면 돌고, 아래 이름을 밀면 옆 친구 병으로 가요</div>'); localStorage.setItem('juwo.nudged', '1'); }
-      if (!jar.pieces.length) box.insertAdjacentHTML('beforeend', mineNow ? '<div class="hint empty">내 병은 내가 못 채워요.<br>친구를 초대하면 내 생각나는 걸 넣어 줘요.</div>' : `<div class="hint empty">아직 빈 병이에요.<br>${esc(cur.nick)} 생각나는 걸 처음 넣어 주세요.</div>`);
-      if (!cur.ex) stop = st.watch(cur.code, jar, (ps, full) => dropIncoming(box, a, jar, ps, full), () => render());
-    });
-    onLeave(() => { stop?.(); api?.dispose(); });
+  if (tab !== 'jar') return;
+
+  // 원형 테이블: 가운데 병 = 지금 보는 병. 아직 안 읽은 친구 병은 받은 조각 수만큼 뒷면(봉인)으로 채워 둔다
+  const sealed = (p) => p._ph || (p.anon && !st.from(p));
+  const ph = (m) => Array.from({ length: Math.min(m.n || 0, 12) }, (_, k) => ({ id: 'ph' + k, _ph: true }));
+  const items = members.map((m, k) => {
+    const bb = k === i ? b : cached(m);
+    const mine = m.code === me.code;
+    const it = { code: m.code, pieces: bb ? st.currentJar(bb).pieces : ph(m), guest: !mine, sealed };
+    if (mine && k === i) { const f = sessionStorage.getItem('juwo.flip'); if (f) { sessionStorage.removeItem('juwo.flip'); it.flipId = f; it.onFlipped = () => { if (box.isConnected) go('#/p/' + f); }; } }
+    return it;
+  });
+  const firstTime = !localStorage.getItem('juwo.nudged');
+  let api = null, stop = null, gen = 0;
+  const watchCur = (bb) => { stop?.(); stop = null; if (cur.ex || !bb) return; const jar = st.currentJar(bb); stop = st.watch(cur.code, jar, (ps, full) => dropIncoming(box, api, jar, ps, full), () => render()); };
+  async function onFocus(k) {
+    i = k; cur = members[k]; setFocus(cur.code); const my = ++gen;
+    let bb = cached(cur);
+    head(bb || null);
+    stop?.(); stop = null;
+    if (!cur.ex && (st.mode === 'remote' || !bb)) {
+      try { bb = await st.loadBottle(cur.code) || bb; } catch (e) { toast(e.message); }
+      if (my !== gen || !box.isConnected || !bb) return;
+      await st.resolvePhotos(bb.jars.flatMap((j) => j.pieces));
+      if (my !== gen || !box.isConnected) return;
+      api.setPieces(k, st.currentJar(bb).pieces); head(bb);
+    }
+    watchCur(bb);
   }
+  const onPick = (k, id) => {
+    if (String(id).startsWith('ph')) return;
+    const m = members[k];
+    if (m.ex) return toast('예시 병이에요. 친구가 들어오면 진짜 병이 놓여요');
+    go(m.code === me.code ? '#/p/' + id : '#/b/' + m.code);
+  };
+  view.querySelectorAll('#ring [data-k]').forEach((x) => (x.onclick = () => api?.focus(+x.dataset.k)));
+  const ring = view.querySelector('#ring'); let sx = null;
+  ring.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+  ring.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40 && n > 1) api?.focus(i + (dx < 0 ? 1 : -1)); });
+  mountTable(box, { items, index: i, onFocus, onPick, nudge: firstTime && !items[i].flipId && items[i].pieces.length > 0 }).then((a) => {
+    api = a;
+    if (!box.isConnected) return a.dispose();
+    head(b);
+    if (n > 1 && firstTime) { box.insertAdjacentHTML('beforeend', '<div class="hint">병을 밀면 병이 돌고, 테이블을 밀면 친구 병이 와요</div>'); localStorage.setItem('juwo.nudged', '1'); }
+    watchCur(b);
+  });
+  onLeave(() => { stop?.(); api?.dispose(); });
 }
 
 function roomSheet(room, rooms) {
