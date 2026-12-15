@@ -83,6 +83,7 @@ async function loadTable() {
   }
   const mine = members.find((m) => m.code === me.code) || { nick: me.nick, code: me.code, me: true, n: 0 };
   members = [mine, ...members.filter((m) => m.code !== me.code)];   // 나는 늘 첫 자리
+  if (members.length === 1) members.push(...st.exampleCodes().map((c) => { const b = st.bottle(c); return { nick: b.owner, code: c, me: false, ex: true, n: st.currentJar(b).pieces.length }; }));   // 친구가 아직 없으면 예시 병 셋
   return (tableCache = { room, rooms, members });
 }
 const focusIdx = (members) => { const c = sessionStorage.getItem('juwo.focus'); const i = members.findIndex((m) => m.code === c); return i < 0 ? 0 : i; };
@@ -97,7 +98,7 @@ export async function homeRoute(view, q) {
   let i = tab === 'jar' ? focusIdx(members) : 0;
   const cur = members[i], mineNow = cur.code === me.code;
   let b = st.bottle(cur.code);
-  if (st.mode === 'remote' || !b) {
+  if (!cur.ex && (st.mode === 'remote' || !b)) {
     if (!b || !b.jars.length) view.innerHTML = '<section class="screen start"><p class="sub" style="text-align:center">병 꺼내는 중…</p></section>';
     try { b = await st.loadBottle(cur.code) || b; } catch (e) { if (!b) { view.innerHTML = `<section class="screen start"><h1>병을 못 열었어요</h1><p class="sub">${esc(e.message)}</p><button class="big" onclick="location.reload()">다시 열기</button></section>`; return; } toast(e.message); }
     if (!['', '#/', '#/cal', '#/vault'].includes(location.hash)) return;   // 기다리는 사이 다른 화면으로 갔으면 그리지 않는다
@@ -109,20 +110,19 @@ export async function homeRoute(view, q) {
   const sealedN = mineNow ? jar.pieces.filter((p) => p.anon && !st.from(p)).length : 0;
   const showPt = st.points() > 0 || sealedN > 0;
   const n = members.length, prev = n > 1 ? members[(i - 1 + n) % n] : null, next = n > 2 ? members[(i + 1) % n] : null;
-  const nb = (m, side) => m ? `<button class="nb nb-${side}" data-step="${side === 'l' ? -1 : 1}" aria-label="${esc(m.nick)}의 병 보기"><i class="mini"></i><b>${esc(m.me ? '나' : m.nick)}</b><small>${m.n}/12</small></button>`
-    : side === 'r' ? '<button class="nb nb-r nb-empty" data-invite aria-label="친구 초대"><i class="mini"></i><b>+ 친구 초대</b></button>' : '';
+  const nb = (m, side) => m ? `<button class="nb nb-${side}" data-step="${side === 'l' ? -1 : 1}" aria-label="${esc(m.nick)}의 병 보기"><i class="mini"></i><b>${esc(m.me ? '나' : m.nick)}</b><small>${m.ex ? '예시' : m.n + '/12'}</small></button>` : '';
   view.dataset.mem = JSON.stringify(members.map((m) => m.code));
   view.innerHTML = `<section class="screen home table">
     <div class="top"><button class="roomsw" id="room" aria-label="방 바꾸기·만들기"><b>${esc(room.name)}</b><span aria-hidden="true">▾</span></button>
       ${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}
       ${mineNow && jar.pieces.length ? `<button class="pill" id="story" aria-label="9:16 유리병 카드 저장">저장</button>` : ''}
       <button class="ic" id="more" aria-label="더보기"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
-    <div class="subbar"><div class="nm">${mineNow ? '내' : esc(iga(cur.nick).replace(/[이가]$/, '') + '의')} 병 <small class="cnt">${jar.pieces.length}/12</small></div>
+    <div class="subbar"><div class="nm">${mineNow ? '내' : esc(iga(cur.nick).replace(/[이가]$/, '') + '의')} 병 <small class="cnt">${jar.pieces.length}/12</small>${cur.ex ? '<small class="ex">예시</small>' : ''}</div>
       ${mineNow ? `<div class="toggle"><button class="${tab === 'jar' ? 'on' : ''}" data-t="jar">병</button><button class="${tab === 'cal' ? 'on' : ''}" data-t="cal">달력</button><button class="${tab === 'vault' ? 'on' : ''}" data-t="vault">보관함${fulls.length ? ` ${fulls.length}` : ''}</button></div>` : ''}</div>
     ${tab === 'jar' ? `<div class="stage">${nb(prev, 'l')}<div class="jarbox" id="jb"></div>${nb(next, 'r')}</div>
-    <div class="ring" id="ring">${members.map((m, k) => `<button class="${k === i ? 'on' : ''}" data-k="${k}"><i class="dot"></i>${esc(m.me ? '나' : m.nick)}</button>`).join('')}<button class="add" data-invite>+ 초대</button></div>`
+    <div class="ring" id="ring">${members.map((m, k) => `<button class="${k === i ? 'on' : ''}" data-k="${k}"><i class="dot"></i>${esc(m.me ? '나' : m.nick)}${m.ex ? '<small>예시</small>' : ''}</button>`).join('')}</div>`
     : tab === 'cal' ? calendar(b) : vault(b)}
-    <div class="foot"><button class="big" id="go">${mineNow ? (room.code ? '방에 친구 초대하기' : '방 만들고 친구 초대하기') : `${esc(cur.nick)} 병에 주워다 주기`}</button></div>
+    <div class="foot"><button class="big" id="go">${mineNow || cur.ex ? (room.code ? '방에 친구 초대하기' : '방 만들고 친구 초대하기') : `${esc(cur.nick)} 병에 주워다 주기`}</button></div>
   </section>`;
   const invite = async () => {
     let code = room.code;
@@ -133,7 +133,7 @@ export async function homeRoute(view, q) {
   view.querySelectorAll('.toggle button').forEach((x) => (x.onclick = () => go(x.dataset.t === 'cal' ? '#/cal' : x.dataset.t === 'vault' ? '#/vault' : '#/')));
   view.querySelector('#pt')?.addEventListener('click', () => openWallet());
   view.querySelector('#story')?.addEventListener('click', () => go('#/card'));
-  view.querySelector('#go').onclick = () => (mineNow ? invite() : go('#/b/' + cur.code));
+  view.querySelector('#go').onclick = () => (mineNow || cur.ex ? invite() : go('#/b/' + cur.code));
   view.querySelectorAll('[data-invite]').forEach((x) => (x.onclick = invite));
   const turn = (step) => { setFocus(members[(i + step + n) % n].code); render(); };
   view.querySelectorAll('[data-step]').forEach((x) => (x.onclick = () => turn(+x.dataset.step)));
@@ -168,7 +168,7 @@ export async function homeRoute(view, q) {
     let api, stop = null;
     const flipId = mineNow ? sessionStorage.getItem('juwo.flip') : null; if (flipId) sessionStorage.removeItem('juwo.flip');
     mountJar(box, {
-      pieces: jar.pieces, guest: !mineNow, onPick: (id) => go(mineNow ? '#/p/' + id : '#/b/' + cur.code), nudge: !flipId && firstTime && jar.pieces.length > 0,
+      pieces: jar.pieces, guest: !mineNow, onPick: (id) => (cur.ex ? toast('예시 병이에요. 친구가 들어오면 진짜 병이 놓여요') : go(mineNow ? '#/p/' + id : '#/b/' + cur.code)), nudge: !flipId && firstTime && jar.pieces.length > 0,
       sealed: (p) => p.anon && !st.from(p),
       flipId, onFlipped: () => { if (box.isConnected) go('#/p/' + flipId); },
     }).then((a) => {
@@ -176,7 +176,7 @@ export async function homeRoute(view, q) {
       if (!box.isConnected) return a.dispose();
       if (jar.pieces.length > 1 && firstTime) { box.insertAdjacentHTML('beforeend', '<div class="hint">병을 밀면 돌고, 아래 이름을 밀면 옆 친구 병으로 가요</div>'); localStorage.setItem('juwo.nudged', '1'); }
       if (!jar.pieces.length) box.insertAdjacentHTML('beforeend', mineNow ? '<div class="hint empty">내 병은 내가 못 채워요.<br>친구를 초대하면 내 생각나는 걸 넣어 줘요.</div>' : `<div class="hint empty">아직 빈 병이에요.<br>${esc(cur.nick)} 생각나는 걸 처음 넣어 주세요.</div>`);
-      stop = st.watch(cur.code, jar, (ps, full) => dropIncoming(box, a, jar, ps, full), () => render());
+      if (!cur.ex) stop = st.watch(cur.code, jar, (ps, full) => dropIncoming(box, a, jar, ps, full), () => render());
     });
     onLeave(() => { stop?.(); api?.dispose(); });
   }

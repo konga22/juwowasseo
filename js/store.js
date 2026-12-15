@@ -80,7 +80,16 @@ const RKEY = 'juwo.remote.v1';
 function saveRemote() { try { localStorage.setItem(RKEY, JSON.stringify({ me: S.me, visited: S.visited, bottles: Object.fromEntries(S.visited.map((c) => [c, S.bottles[c] && { code: c, owner: S.bottles[c].owner, jars: [] }]).filter(([, v]) => v)) })); } catch {} }
 
 export const me = () => (S.me && S.me.code ? S.me : null);
-export const bottle = (code) => S.bottles[code] || null;
+export const bottle = (code) => S.bottles[code] || exampleBottle(code);
+// 테이블에 친구가 아직 없을 때 옆자리에 놓는 예시 병(시연 데이터 그대로, 서버·이 폰 저장소에 안 남는다). 진짜 친구가 들어오면 빠진다.
+export const isExample = (code) => String(code || '').startsWith('ex:');
+let EXB = null;
+function exampleBottle(code) {
+  if (!isExample(code)) return null;
+  if (!EXB) { const s = seed(); EXB = Object.fromEntries(['JISU', 'MINSU', 'HAEUN'].map((c) => ['ex:' + c, { ...s.bottles[c], code: 'ex:' + c, example: true }])); }
+  return EXB[code] || null;
+}
+export const exampleCodes = () => ['ex:JISU', 'ex:MINSU', 'ex:HAEUN'];
 export const currentJar = (b) => b.jars.find((j) => !j.full) || { id: 'new', full: false, pieces: [] };
 // 열린 병에 다른 폰이 넣은 새 조각을 4초마다 확인한다(서버 모드, 화면이 보일 때만).
 // 발표 때 교수님 폰이 보낸 조각이 발표자 폰·학생 폰에 그 자리에서 떨어지게. 병이 닫혀 바뀌면 onJarChange
