@@ -104,6 +104,13 @@ export function buildWorld(T, kind) {
     // 화분과 의자
     put(new T.CylinderGeometry(.28, .2, .42, 7), M(0xC98B6B), -3, .21, wz + .7); put(new T.IcosahedronGeometry(.42, 0), M(0x6F9A66), -3, .72, wz + .7); put(new T.IcosahedronGeometry(.3, 0), M(0x5F8A5A), -2.8, 1.05, wz + .6);
     box(.6, .06, .6, 0xC8A882, 3, .5, wz + 1); [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].forEach(([a, b]) => box(.05, .5, .05, 0xB89670, 3 + a, 0, wz + 1 + b));
+    // 병 둘레 채우기(Gemini 주워왔어 014 4순위): 창턱 왼쪽 책 3권 + 머그, 오른쪽 작은 화분, 앞 메모 두 장, 창 위 전구 줄, 바닥 러그
+    [[.58, .5, 0xB9A58A, .08], [.52, .58, 0x8FA08A, -.1], [.46, .66, 0xC9B9A6, .05]].forEach(([w, y, c, r]) => box(w, .08, .36, c, -.35, y, wz + .32, r));
+    put(new T.CylinderGeometry(.09, .08, .16, 7), M(0xF2EEE6), -.32, .82, wz + .32); put(new T.TorusGeometry(.05, .015, 4, 6), M(0xF2EEE6), -.22, .82, wz + .32);
+    put(new T.CylinderGeometry(.13, .1, .2, 7), M(0xC98B6B), 1.6, .6, wz + .3); put(new T.IcosahedronGeometry(.17, 0), M(0x6F9A66), 1.6, .8, wz + .3); put(new T.ConeGeometry(.06, .3, 4), M(0x5F8A5A), 1.68, .95, wz + .28);
+    box(.3, .012, .22, 0xFBF7F0, .05, .5, wz + .5, .25); box(.26, .012, .2, 0xF4E3C8, .2, .512, wz + .52, -.15);
+    for (let k = 0; k <= 10; k++) { const u = k / 10, x = -wx + .1 + u * (wx * 2 - .2), y = wy1 - .12 - Math.sin(u * Math.PI) * .32; put(new T.OctahedronGeometry(.045, 0), B(0xFFE9A8), x, y, wz + .28); }
+    box(3.2, .015, 1.7, 0xE9D9C2, .2, 0, wz + 1.6); box(3.2, .016, .12, 0xD8B9A0, .2, 0, wz + 1.0); box(3.2, .016, .12, 0xD8B9A0, .2, 0, wz + 2.2);
     spot = new T.Vector3(.75, wy0 - .05, wz + .35);                // 창턱 위
   } else if (kind === 'ruin') {
     sky = 0xE4ECE8; table = 0x96A386;   // 이끼 낀 돌판
@@ -122,6 +129,11 @@ export function buildWorld(T, kind) {
     tree(-1.9, -3.2, 1.5, 0x4F6D52, 0x5B7A5C, 0); tree(1.2, -3.8, 1.8, 0x557457, 0x648466, 1); tree(3.8, -2.6, 1.3, 0x4F6D52, 0x5B7A5C, 2);
     tree(-4.6, -2.4, 1.6, 0x5B7A5C, 0x4F6D52, 3); tree(.2, -6, 2.2, 0x648466, 0x557457, 4);
     box(1.3, .9, 1.1, 0xB7B5AE, -1.5, 0, -1.4); put(new T.DodecahedronGeometry(.5, 0), M(0x7C9A76), -1.5, .92, -1.4).scale.y = .25;   // 병을 올려 둔 무너진 벽돌 단
+    // 벽돌 단 둘레 채우기(Gemini 014 5순위): 발치 이끼 돌, 풀 다발, 앞 깨진 보도블록, 단 위 고사리
+    [[-2.35, -.9, .3], [-.65, -1.0, .22], [-2.2, -2.05, .26], [-.75, -1.95, .18]].forEach(([x, z, r], i) => put(new T.DodecahedronGeometry(r, 0), M(i % 2 ? 0x7C9A76 : 0x9C9A93), x, r * .55, z).scale.y = .6);
+    [[-1.0, -.55], [-2.5, -.45], [-.25, -1.35]].forEach(([x, z], i) => [0, 1, 2].forEach((k) => { const c = put(new T.ConeGeometry(.05, .32 + k * .06, 3), M(k % 2 ? 0x5F8A5A : 0x6F9A66), x + (k - 1) * .07, .16 + k * .03, z); c.rotation.z = (k - 1) * .3; }));
+    [[-2.3, -.15, .5, .4], [-1.6, -.3, .62, -.2], [-.9, -.1, .45, .3], [-2.0, .5, .55, .1], [-1.2, .45, .4, -.35], [-.5, .6, .5, .15]].forEach(([x, z, w, r]) => box(w, .05, w * .7, 0xB9B5AC, x, 0, z, r));
+    [0, 1, 2, 3].forEach((k) => { const c = put(new T.ConeGeometry(.04, .3, 3), M(0x5F8A5A), -2.0 + k * .03, 1.05, -1.0); c.rotation.set(Math.cos(k * 1.6) * .6, 0, Math.sin(k * 1.6) * .6); });
     spot = new T.Vector3(-1.5, .95, -1.4);
   } else {   // snow
     sky = 0xDFE6EC; table = 0xE9EEF2;   // 눈 덮인 벤치 판
@@ -141,6 +153,12 @@ export function buildWorld(T, kind) {
     for (let k = 0; k < 46; k++) { const m = put(new T.OctahedronGeometry(.035 + (k % 3) * .015, 0), B(0xFFFFFF), 0, 0, 0); const f = { m, x: ((k * 37) % 100) / 100 * 12 - 6, y: ((k * 61) % 100) / 100 * 5, z: -((k * 23) % 100) / 100 * 7 + .5, v: .0004 + (k % 4) * .00012 }; m.position.set(f.x, f.y, f.z); flakes.push(f); }
     let last = 0;
     ticks.push((t) => { const dt = last ? Math.min(t - last, 120) : 0; last = t; for (const f of flakes) { f.y -= f.v * dt; if (f.y < 0) f.y = 5; f.m.position.set(f.x + Math.sin(t / 800 + f.z * 3) * .12, f.y, f.z); f.m.rotation.y = t / 900; } });
+    // 벤치 둘레 채우기(Gemini 014 5순위): 눈 언덕 둘, 눈 덮인 통나무, 작은 랜턴, 벤치로 가는 발자국, 작은 눈사람
+    [[-.2, -1.1, .55], [2.9, -1.3, .45]].forEach(([x, z, r]) => put(new T.IcosahedronGeometry(r, 0), M(0xF7F9FB), x, 0, z).scale.y = .4);
+    const lg = put(new T.CylinderGeometry(.12, .12, .85, 6).rotateZ(Math.PI / 2), M(0x8A6B55), 2.55, .12, -.95); lg.rotation.y = .4; box(.8, .06, .2, 0xF7F9FB, 2.55, .2, -.95, .4);
+    box(.16, .26, .16, 0x5E6A72, .35, 0, -1.15); box(.1, .14, .1, B(0xFFE3A0), .35, .06, -1.15); put(new T.ConeGeometry(.13, .1, 4), M(0x5E6A72), .35, .31, -1.15).rotation.y = Math.PI / 4;
+    for (let k = 0; k < 5; k++) put(new T.CylinderGeometry(.06, .06, .01, 6), M(0xDCE3E9), 1.1 + (k % 2) * .16, .015, -.05 - k * .32).scale.z = 1.5;
+    put(new T.IcosahedronGeometry(.24, 0), M(0xF7F9FB), -.9, .22, -1.9); put(new T.IcosahedronGeometry(.16, 0), M(0xF7F9FB), -.9, .55, -1.9); put(new T.ConeGeometry(.03, .1, 4).rotateX(Math.PI / 2), M(0xE08A4C), -.9, .56, -1.74);
     spot = new T.Vector3(bx + .3, .62, bz);
   }
   return { g, spot, sky, table, mats, tick: (t) => ticks.forEach((f) => f(t)) };
@@ -158,6 +176,31 @@ export function buildTerrarium(T, d) {
   if (d.floor === 'moss') { mesh(new T.CylinderGeometry(.9, .95, .16, 10), 0x7C9A76, 0, .08); for (let k = 0; k < 6; k++) mesh(new T.DodecahedronGeometry(.09 + (k % 3) * .03, 0), k % 2 ? 0x6E8E68 : 0x88A882, Math.sin(k * 2.1) * .55, .17, Math.cos(k * 2.1) * .55); base = .16; }
   if (d.floor === 'pebble') { mesh(new T.CylinderGeometry(.9, .95, .12, 10), 0xD8D0C4, 0, .06); for (let k = 0; k < 11; k++) mesh(new T.DodecahedronGeometry(.05 + (k % 3) * .02, 0), [0xB9B2A8, 0xA7A39C, 0xCFC6B8][k % 3], Math.sin(k * 1.7) * (.25 + (k % 4) * .14), .13, Math.cos(k * 1.7) * (.25 + (k % 4) * .14)); base = .12; }
   if (d.floor === 'sand') { mesh(new T.CylinderGeometry(.9, .95, .12, 10), 0xE8D7B5, 0, .06); mesh(new T.ConeGeometry(.4, .1, 7), 0xE1CDA6, -.3, .17, .25); base = .12; }
+  // 층진 바닥(Gemini 014 3순위): 뒤쪽 낮은 언덕 하나 + 앞쪽 작은 돌 넷. 평평한 원판 하나보다 덜 비어 보인다
+  if (d.floor) {
+    const hc = { moss: 0x88A882, pebble: 0xCFC6B8, sand: 0xE1CDA6 }[d.floor];
+    const hill = mesh(new T.DodecahedronGeometry(.42, 0), hc, -.12, base, -.32); hill.scale.set(1.3, .32, .8);
+    [[.42, .28, .08], [-.4, .3, .07], [.12, .5, .06], [-.18, .46, .09]].forEach(([x, z, r], i) => mesh(new T.DodecahedronGeometry(r, 0), [0xA7A39C, 0xB9B2A8, 0x8FA08A][i % 3], x, base + r * .5, z));
+  }
+  // 병 속 위쪽 채우기(Gemini 014 2순위): 사진 조각이 기댄 벽(반지름 .8)을 가리지 않게 가운데 가는 것만, 배경 장면을 따라 하나씩
+  if (d.bg === 'sun') {   // 마개 밑에서 늘어진 덩굴 두 가닥 + 햇살 먼지
+    [[-.1, .05, 0], [.12, -.06, 1]].forEach(([x, z, s]) => {
+      mesh(new T.CylinderGeometry(.008, .008, .75, 3), 0x6F8F62, x, 2.18, z);
+      for (let k = 0; k < 5; k++) { const lf = mesh(new T.ConeGeometry(.035, .09, 3), k % 2 ? 0x6F9A66 : 0x88A882, x + (k % 2 ? .04 : -.04), 2.5 - k * .16 - s * .05, z); lf.rotation.z = (k % 2 ? -1 : 1) * 1.1; }
+    });
+    const dust = new T.MeshBasicMaterial({ color: 0xFBE9B7, transparent: true, opacity: .8 });
+    for (let k = 0; k < 8; k++) { const m = new T.Mesh(new T.OctahedronGeometry(.025 + (k % 3) * .01, 0), dust); const a = k * .8, r = .12 + (k % 3) * .1, y0 = .8 + k * .16; g.add(m); ticks.push((tt) => { const u = tt / 1000 + k; m.position.set(Math.sin(a + u * .2) * r, y0 + Math.sin(u * .9) * .06, Math.cos(a + u * .2) * r); }); m.position.set(Math.sin(a) * r, y0, Math.cos(a) * r); }
+  }
+  if (d.bg === 'ruin') {   // 가운데 가는 나무 한 그루
+    mesh(new T.CylinderGeometry(.035, .05, .95, 5), 0x6B5A48, .05, base + .47, -.05);
+    const br = mesh(new T.CylinderGeometry(.02, .025, .35, 4), 0x6B5A48, .15, base + .78, -.05); br.rotation.z = -.8;
+    [[.05, 1.08, .2, 0x557457], [.25, .95, .15, 0x648466], [-.08, .92, .13, 0x5B7A5C]].forEach(([x, y, r, c]) => mesh(new T.IcosahedronGeometry(r, 0), c, x, base + y, -.05));
+  }
+  if (d.bg === 'snow') {   // 병 속에 내리는 눈 + 마개 밑에 매단 종이 별 둘
+    const sn = new T.MeshBasicMaterial({ color: 0xFFFFFF });
+    for (let k = 0; k < 10; k++) { const m = new T.Mesh(new T.OctahedronGeometry(.022 + (k % 3) * .012, 0), sn); const a = k * 2.3, r = .1 + (k % 4) * .09, y0 = .5 + ((k * 37) % 100) / 100 * 1.7; g.add(m); m.position.set(Math.sin(a) * r, y0, Math.cos(a) * r); ticks.push((tt) => { const y = .45 + ((y0 - .45 - tt / 9000 * (1 + k % 3 * .3)) % 1.75 + 1.75) % 1.75; m.position.set(Math.sin(a + tt / 3000) * r, y, Math.cos(a + tt / 3000) * r); }); }
+    [[-.12, 1.95, .05], [.14, 2.12, -.04]].forEach(([x, y, z]) => { mesh(new T.CylinderGeometry(.005, .005, 2.5 - y, 3), 0xC9CED6, x, (2.5 + y) / 2, z); const st = mesh(new T.OctahedronGeometry(.08, 0), 0xF0E2B6, x, y, z); st.scale.z = .35; });
+  }
   const th = new Set(d.things || []);
   if (th.has('hut')) {
     mesh(new T.BoxGeometry(.3, .2, .26), 0xC09A74, 0, base + .1, 0);

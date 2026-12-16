@@ -85,7 +85,7 @@ function makeHost(THREE, box) {
   H.bring = (j, onEnd) => {
     if (!j.away || j.bringing) return; j.bringing = true;
     const s0 = performance.now(), ms = reduced() ? 1 : 520;
-    H.anims.push((t) => { const k = Math.min((t - s0) / ms, 1); j.away = 1 - (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2); j.relayout?.(); if (k >= 1) { j.away = 0; j.bringing = false; j.relayout?.(); navigator.vibrate?.(12); onEnd?.(); return true; } return false; });
+    H.anims.push((t) => { const k = Math.min((t - s0) / ms, 1); j.away = 1 - (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2); j.relayout?.(); H.frame(); if (k >= 1) { j.away = 0; j.bringing = false; j.relayout?.(); navigator.vibrate?.(12); onEnd?.(); return true; } return false; });
     H.wake();
   };
   H.wake = () => { if (!H.raf) H.raf = requestAnimationFrame(loop); };
@@ -382,12 +382,30 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
     }
     top.rotation.z = rim.rotation.y = pos * A;
   }
+  const FOV = camera.fov, tgt = new THREE.Vector3(), cam = new THREE.Vector3();
   H.frame = () => {
-    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const k = H.bd ? H.bd.k : 0;
     // 꾸미기 장면이 있으면 카메라를 뒤로 빼서 앞 병이 화면을 다 덮지 않고 장면 속 탁자에 놓인 크기로 보이게(사용자 지적 12-17)
     const d = Math.max(3.9 / 2 / t, 1.48 / (t * camera.aspect)) * (1 + .62 * k);
-    camera.position.set(0, 1.4 + d * (.42 - .2 * k), d); camera.lookAt(0, 1.15 + .9 * k, -.4 - 1.2 * k);
+    cam.set(0, 1.4 + d * (.42 - .2 * k), d); tgt.set(0, 1.15 + .9 * k, -.4 - 1.2 * k);
+    // 병이 장면 속 자리(창턱·벽돌 단·벤치)에 앉아 있으면 그 자리로 당겨 본다: 눈높이를 낮추고 화면을 좁혀
+    // 병과 둘레 소품이 화면 대부분을 차지하게(빈 바닥이 아래 절반을 먹던 것, 사용자 지적·Gemini 주워왔어 014 1순위)
+    const aj = jars[active], sp = aj && aj.away > 0 && k > 0 ? H.spot() : null;
+    let fov = FOV;
+    if (sp) {
+      const e = aj.away * k, look = new THREE.Vector3(sp.x, sp.y + .8, sp.z);
+      const eye = new THREE.Vector3(sp.x * .5, sp.y + 1.7, cam.z);
+      tgt.lerp(look, e); cam.lerp(eye, e);
+      const vh = Math.max(5.4, 3.6 / camera.aspect * .62);   // 장면 속에서 보이는 높이(세로 화면이면 가로 3.4쯤 보이게)
+      const want = THREE.MathUtils.radToDeg(2 * Math.atan(vh / 2 / cam.distanceTo(look)));
+      fov = FOV + (Math.min(FOV, want) - FOV) * e;
+    }
+    // 당겨 본 화면에는 옆 친구 병이 앞을 가리며 크게 비친다: 그동안은 숨긴다(날아오는 끝무렵에 다시)
+    const hide = !!sp && aj.away * k > .15;
+    jars.forEach((j, i) => { if (j && i !== active) j.group.visible = !hide && Math.abs(rel(i)) <= 1.55; });
+    camera.position.copy(cam); camera.lookAt(tgt);
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   };
   function settle() {
     const k = mod(Math.round(pos));
@@ -408,7 +426,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   const onCenter = (e) => { const l = proj(-1.05, 1.5, 0), r = proj(1.05, 1.5, 0), t = proj(0, 3.05, 0), b = proj(0, 0, 1.1); return e.clientX > l.x && e.clientX < r.x && e.clientY > t.y && e.clientY < b.y; };
   const sp = spinner(THREE, H);
   // 장면 속에 앉아 있던 병은 다른 병으로 넘기면 제자리로 돌려놓는다
-  const homeAway = () => { box.querySelector('.hint.away')?.remove(); const aj = jars[active]; if (aj?.away) { aj.away = 0; aj.relayout(); } };
+  const homeAway = () => { box.querySelector('.hint.away')?.remove(); const aj = jars[active]; if (aj?.away) { aj.away = 0; aj.relayout(); H.frame(); } };
   let dimmed = false, mode = null, sx = 0, lx = 0, lt = 0, t0 = 0, p0 = 0, vx = 0, moved = 0;
   el.addEventListener('pointerdown', (e) => {
     H.poke();
@@ -452,7 +470,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
 
   layout(); H.fit();
   H.setBackdrop(items[active].decor?.bg); H.poke();
-  if (intro && items[active].decor?.bg && !reduced()) { const aj = ensure(active); aj.away = 1; aj.relayout(); box.insertAdjacentHTML('beforeend', '<div class="hint away">병을 누르면 테이블로 꺼내요</div>'); }
+  if (intro && items[active].decor?.bg && !reduced()) { const aj = ensure(active); aj.away = 1; aj.relayout(); H.frame(); box.insertAdjacentHTML('beforeend', '<div class="hint away">병을 누르면 테이블로 꺼내요</div>'); }
   if (nudge) ensure(active).nudge();
   return {
     // 옆 병으로(이름 줄을 눌렀을 때): 가까운 쪽으로 돈다
