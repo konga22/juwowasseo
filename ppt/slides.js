@@ -88,15 +88,9 @@ export const SLIDES = [
     <p class="note">시연 방의 친구 셋(민수·하은·도윤)과 그 조각은 방마다 만드는 가짜 데이터이고, 시험 계정은 시험 뒤 지웠다. 바깥 사용자는 아직 없다.</p>` },
 
   { covers: ['수익 모델'], html: `
-    <h2>사진 넣기는 공짜,<br>궁금함과 자랑에 돈을 낸다</h2>
-    <div class="rows">
-      <div><span class="k">무료로 두는 것</span><span class="v">친구 병에 사진 넣기, 내 병 만들기, 병 돌려 보기. 첫 병에는 ‘이끼 바닥’ 하나를 선물로 준다</span></div>
-      <div><span class="k">궁금함: 익명 열기</span><span class="v">보낸 사람 열기 2포인트 또는 광고 1편. 포인트는 10P 1,100원부터. 익명 메시지 앱 NGL은 ‘누가 보냈는지 힌트’를 주 9.99달러에 팔았다(2022). 우리는 힌트 대신 진짜 이름만 보여 준다</span></div>
-      <div><span class="k">자랑: 병 꾸미기</span><span class="v">병 뒤 배경(햇살 드는 창가 방, 숲이 된 폐허 도시, 첫눈 캠퍼스), 병 속 테라리움(이끼·버섯·오두막·반딧불), 유리 색·리본. 낱개 5~20P, 세트 29~39P(햇살 테라리움 29P, 폐허 속 작은 숲 35P, 12월 첫눈 한정 39P). 시제품에 들어 있다: 민수 병은 폐허 숲, 하은 병은 햇살 방</span></div>
-      <div><span class="k">왜 낼까</span><span class="v">꾸민 병은 테이블에서 친구 눈에 그대로 보이고, 친구 병의 꾸미기는 ‘내 병에 입혀 보기’로 바로 사 볼 수 있다. 싸이월드는 2009년 SK컴즈 매출 2,200억 원 가운데 약 1,000억 원이 도토리 등 콘텐츠 판매였다</span></div>
-      <div><span class="k">먼저 잴 숫자</span><span class="v">무료 이끼 바닥을 받은 사람 가운데 다른 꾸미기를 하나라도 산 비율</span></div>
-    </div>
-    <p class="note tiny">출처: TechCrunch 2022.7.11(NGL), 지디넷코리아 2010.4.1(싸이월드 도토리). 꾸미기 구성·가격은 Gemini 회의(주워왔어 012). 결제는 시제품에 붙이지 않았다(포인트 사기는 가짜 결제).</p>` },
+    <div class="revtop"><h2>사진 넣기는 공짜,<br>궁금함과 자랑에 돈을 낸다</h2><div class="money"><div><b>2P</b><span>보낸 사람 열기(또는 광고 1편). 10P 1,100원</span></div><div><b>29~39P</b><span>꾸미기 세트. 낱개는 5~20P</span></div><div><b>약 1,000억 원</b><span>싸이월드 도토리 등 콘텐츠 매출(2009)</span></div></div></div>
+    <div class="shots"><figure><img src="img/rev-juwo-away.jpg" alt=""><figcaption><b>꾸민 병</b>배경 장면 속 자리에 앉아 있다</figcaption></figure><figure><img src="img/rev-juwo-bring.jpg" alt=""><figcaption><b>누르면</b>테이블로 슉 날아온다</figcaption></figure><figure><img src="img/rev-juwo-sun.jpg" alt=""><figcaption><b>햇살 방</b>넘기면 스르륵 바뀐다</figcaption></figure><figure><img src="img/rev-juwo-decor.jpg" alt=""><figcaption><b>꾸미기 가게</b>세트·낱개, 친구 것 입혀 보기</figcaption></figure></div>
+    <p class="note tiny">시연 방 화면(포인트 사기는 가짜 결제). 출처: TechCrunch 2022.7.11(NGL), 지디넷코리아 2010.4.1(싸이월드). 구성·가격은 Gemini 회의(주워왔어 012). 먼저 잴 숫자: 무료 이끼 바닥을 받은 사람 중 다른 꾸미기를 산 비율.</p>` },
 
   { covers: ['외부 공개 판단'], html: `
     <h2>링크만 받은 사람에게도<br>여기까지는 맡긴다</h2>
