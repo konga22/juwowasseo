@@ -95,9 +95,4 @@ export const SLIDES = [
     <h2>오늘 길에서 친구 생각이 나면,<br><span class="hl">주워 와</span></h2>
     <p class="lead" data-url></p>
     <p class="by">감사합니다</p>` },
-  { cls: 'refs', html: `
-    <h2>참고와 출처</h2>
-    <div class="rows">
-      <div><span class="k">10쪽</span><span class="v">시연 방 화면(포인트 사기는 가짜 결제). 출처: TechCrunch 2022.7.11(NGL), 지디넷코리아 2010.4.1(싸이월드). 구성·가격은 Gemini 회의(주워왔어 012). 먼저 잴 숫자: 무료 이끼 바닥을 받은 사람 중 다른 꾸미기를 산 비율.</span></div>
-    </div>` },
 ];
