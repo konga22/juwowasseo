@@ -60,24 +60,28 @@ export const SLIDES = [
       <div><span class="k">AI가 좋아져도</span><span class="v">더 예쁜 사진은 AI가 만들어 줄 수 있다. 하지만 길에서 너를 떠올렸다는 사실은 친구가 직접 주워 와야만 생긴다</span></div>
     </div>` },
 
-  { covers: ['AI 제안에 대한 판단', 'Git으로 확인한 개선'], html: `
+  { covers: ['AI 제안에 대한 판단', 'Git으로 확인한 개선'], cls: 'prf', html: `
+    <div class="pf-l">
     <h2>AI가 짠 코드는<br>사람 셋 역할로 써 보고 믿었다</h2>
     <p class="lead">이 앱의 코드는 AI(Claude)가 쓰고, 나는 배포한 주소에서 병 주인·보낸 사람·구경꾼 세 사람으로 11단계를 직접 해 보며 확인했다. 시연 모드에서는 멀쩡하던 것이 거기서 걸렸다.</p>
     <div class="rows">
       <div><span class="k">본 것</span><span class="v">조각을 누르면 상세 대신 “없는 주소예요”가 떴다</span></div>
       <div><span class="k">원인</span><span class="v">서버 조각 번호는 ‘-’가 든 UUID인데, AI가 쓴 주소 규칙은 글자·숫자(\\w+)만 받았다. 시연 모드 번호에는 ‘-’가 없어 그동안 안 보였다</span></div>
-      <div><span class="k">커밋 12ed363</span><span class="v">js/main.js 4줄 추가, 4줄 삭제. 조각·사람·전체 보기·카드 주소 네 곳이 ‘-’도 받게 고쳤다</span></div>
+      <div><span class="k">해결</span><span class="v">조각·사람·전체 보기·카드 주소 네 곳이 ‘-’도 받게 고쳤다</span></div>
     </div>
-    <p class="note">AI의 기획 제안도 같은 식으로 걸렀다. Gemini가 낸 ‘익명 조각은 뒷면으로 있다가 열면 뒤집힌다’는 넣고, ‘예시 친구 병에 연습해 보기’는 새 기능이라 미뤘다. 12월 12일부터 나흘 동안 커밋 40개, 그중 버그 수정 2개.</p>` },
+    <p class="note">커밋 12ed363(js/main.js 4줄 추가·4줄 삭제). AI의 기획 제안도 같은 식으로 걸렀다. Gemini가 낸 ‘익명 조각은 뒷면으로 있다가 열면 뒤집힌다’는 넣고, ‘예시 친구 병에 연습해 보기’는 새 기능이라 미뤘다. 12월 12일부터 나흘 동안 커밋 40개, 그중 버그 수정 2개.</p></div>
+    <figure class="pf-r"><img src="img/proof-git.png" alt="고친 커밋과 그날 시험 기록을 12월 17일 다시 실행한 화면"></figure>` },
 
-  { covers: ['실제 사용 사례'], html: `
+  { covers: ['실제 사용 사례'], cls: 'prf', html: `
+    <div class="pf-l">
     <h2>아직 친구 무리가 직접 써 보진 못했고,<br>그 전에 할 수 있는 건 다 해 봤다</h2>
     <div class="rows">
       <div><span class="k">두 폰 나란히</span><span class="v">한쪽이 조각을 넣으면 다른 폰에서 새로고침 없이 조각이 떨어졌다(4초마다 확인). 주인 쪽은 선명하게, 구경꾼 쪽은 모자이크로</span></div>
       <div><span class="k">아무 데나 누르기</span><span class="v">배포본에서 150번 눌러 화면 9개를 돌았고 빈 화면 0개, 오류 0개</span></div>
       <div><span class="k">들은 말로 고친 것</span><span class="v">“기능은 좋은데 중구난방”이라는 말에 흩어진 기능을 지갑과 메뉴 하나로 모았고, “친구 병이 안 보인다”는 말에 처음부터 친구 셋이 앉은 시연 방을 만들었다</span></div>
     </div>
-    <p class="note">시연 방의 친구 셋(민수·하은·도윤)과 그 조각은 방마다 만드는 가짜 데이터이고, 시험 계정은 시험 뒤 지웠다. 바깥 사용자는 아직 없다.</p>` },
+    <p class="note">시연 방의 친구 셋(민수·하은·도윤)과 그 조각은 방마다 만드는 가짜 데이터이고, 시험 계정은 시험 뒤 지웠다. 바깥 사용자는 아직 없다.</p></div>
+    <figure class="pf-r"><img src="img/proof-use.png" alt="시험 기록과 다시 돌린 시험을 12월 17일 실행한 화면"></figure>` },
 
   { covers: ['수익 모델'], cls: 'rev', html: `
     <div class="rv-l"><h2>사진 넣기는 공짜,<br>궁금함과 자랑에 돈을 낸다</h2><div class="nums"><div><b>2P</b><span>보낸 사람 열기</span></div><div><b>29~39P</b><span>꾸미기 세트</span></div><div><b>약 1,000억 원</b><span>싸이월드 도토리(2009)</span></div></div></div>
