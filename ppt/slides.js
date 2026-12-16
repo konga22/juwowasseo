@@ -21,13 +21,9 @@ export const SLIDES = [
       <div><span class="k">선물하기</span><span class="v">돈이 들고 이유가 있어야 한다. ‘그냥 생각나서’는 담기 어렵다</span></div>
     </div>` },
 
-  { covers: ['기존 방식 대비 효용'], html: `
-    <h2>같은 붕어빵 한 장,<br>보내는 곳만 바꾸면 부담이 사라진다</h2>
-    <div class="two">
-      <div class="side"><h3>카톡으로 보내면</h3><p>답장을 기다리게 된다. 대화가 안 이어지면 어색하게 끝나고, 한 주 뒤엔 대화창 위로 밀려나 없다.</p></div>
-      <div class="side on withshot"><img class="sideshot" src="img/cmp-juwo-piece.jpg" alt=""><h3>하은이 병에 넣으면</h3><p>사진 아래 여백에 “너 슈크림파잖아” 한 줄. 답장할 필요 없이 병에 조각이 하나 늘 뿐이다.</p><p>12장이 차면 마개가 닫히고 “○○가 채워 준 한 병”이 9:16 카드로 남는다.</p></div>
-    </div>
-    <p class="note">다시 열 이유도 여기서 생긴다. 이름 없이 온 조각은 누가 보냈는지 궁금하고, 조각을 보낼 때마다 쌓이는 포인트로 열 수 있다.</p>` },
+  { covers: ['기존 방식 대비 효용'], cls: 'cmp cmp1', html: `
+    <div class="cm-l"><h2>같은 붕어빵 한 장,<br>보내는 곳만 바꾸면 부담이 사라진다</h2><div class="cm-t"><div class="side"><h3>카톡으로 보내면</h3><p>답장을 기다리게 된다. 대화가 안 이어지면 어색하게 끝나고, 한 주 뒤엔 대화창 위로 밀려나 없다.</p></div><div class="side on"><h3>하은이 병에 넣으면</h3><p>사진 아래 여백에 “너 슈크림파잖아” 한 줄. 답장할 필요 없이 병에 조각이 하나 늘 뿐이다.</p><p>12장이 차면 마개가 닫히고 “○○가 채워 준 한 병”이 9:16 카드로 남는다.</p></div></div><p class="note">다시 열 이유도 여기서 생긴다. 이름 없이 온 조각은 누가 보냈는지 궁금하고, 조각을 보낼 때마다 쌓이는 포인트로 열 수 있다.</p></div>
+    <div class="cm-r"><figure class="on"><img src="img/cmp-juwo-piece.jpg" alt=""><figcaption>하은이 병에 넣으면</figcaption></figure></div>` },
 
   { covers: ['핵심 작업 완료', '조건 변경', '예외 상황 대응'], cls: 'demo', html: `<div>
     <h2>지금 이 앱으로<br>해 보겠습니다</h2>
@@ -41,13 +37,9 @@ export const SLIDES = [
     <p class="newtab"><a href="/" target="_blank" rel="noopener">새 탭에서 열기</a> · 사진 고르기가 슬라이드 안에서 막히면</p></div>
     <div class="live" id="live"><iframe title="주워왔어 실제 앱" data-src="/?demo=1"></iframe></div>` },
 
-  { covers: ['조건 변경'], html: `
-    <h2>같은 병인데,<br>누가 보느냐에 따라 다르게 보인다</h2>
-    <p class="lead">조각을 넣을 때 ‘모자이크 비밀’을 고르면 같은 자리가 사람마다 달라진다. 실서버에서 두 폰을 나란히 놓고 확인했다.</p>
-    <div class="two">
-      <div class="side on withshot"><img class="sideshot" src="img/cmp-juwo-secret-owner.jpg" alt=""><h3>병 주인</h3><p>사진과 한 줄이 선명하게 보인다. 원본은 주인만 읽을 수 있는 통로로 받는다.</p></div>
-      <div class="side withshot"><img class="sideshot" src="img/cmp-juwo-secret-see.jpg" alt=""><h3>구경 온 다른 친구</h3><p>같은 자리에 모자이크와 자물쇠. 한 줄과 보낸 사람 이름은 비어서 온다. 남의 조각을 열려고 하면 서버가 “병 주인만 할 수 있어요”로 거절한다.</p></div>
-    </div>` },
+  { covers: ['조건 변경'], cls: 'cmp cmp2', html: `
+    <div class="cm-l"><h2>같은 병인데,<br>누가 보느냐에 따라 다르게 보인다</h2><p class="lead">조각을 넣을 때 ‘모자이크 비밀’을 고르면 같은 자리가 사람마다 달라진다. 실서버에서 두 폰을 나란히 놓고 확인했다.</p><div class="cm-t"><div class="side on"><h3>병 주인</h3><p>사진과 한 줄이 선명하게 보인다. 원본은 주인만 읽을 수 있는 통로로 받는다.</p></div><div class="side"><h3>구경 온 다른 친구</h3><p>같은 자리에 모자이크와 자물쇠. 한 줄과 보낸 사람 이름은 비어서 온다. 남의 조각을 열려고 하면 서버가 “병 주인만 할 수 있어요”로 거절한다.</p></div></div></div>
+    <div class="cm-r"><figure class="on"><img src="img/cmp-juwo-secret-owner.jpg" alt=""><figcaption>병 주인</figcaption></figure><figure><img src="img/cmp-juwo-secret-see.jpg" alt=""><figcaption>구경 온 다른 친구</figcaption></figure></div>` },
 
   { covers: ['예외 상황 대응'], html: `
     <h2>잘못 들어오거나 폰이 느려도<br>넣기는 멈추지 않는다</h2>
@@ -87,10 +79,9 @@ export const SLIDES = [
     </div>
     <p class="note">시연 방의 친구 셋(민수·하은·도윤)과 그 조각은 방마다 만드는 가짜 데이터이고, 시험 계정은 시험 뒤 지웠다. 바깥 사용자는 아직 없다.</p>` },
 
-  { covers: ['수익 모델'], html: `
-    <div class="revtop"><h2>사진 넣기는 공짜,<br>궁금함과 자랑에 돈을 낸다</h2><div class="money"><div><b>2P</b><span>보낸 사람 열기(또는 광고 1편). 10P 1,100원</span></div><div><b>29~39P</b><span>꾸미기 세트. 낱개는 5~20P</span></div><div><b>약 1,000억 원</b><span>싸이월드 도토리 등 콘텐츠 매출(2009)</span></div></div></div>
-    <div class="shots"><figure><img src="img/rev-juwo-away.jpg" alt=""><figcaption><b>꾸민 병</b>배경 장면 속 자리에 앉아 있다</figcaption></figure><figure><img src="img/rev-juwo-bring.jpg" alt=""><figcaption><b>누르면</b>테이블로 슉 날아온다</figcaption></figure><figure><img src="img/rev-juwo-sun.jpg" alt=""><figcaption><b>햇살 방</b>넘기면 스르륵 바뀐다</figcaption></figure><figure><img src="img/rev-juwo-decor.jpg" alt=""><figcaption><b>꾸미기 가게</b>세트·낱개, 친구 것 입혀 보기</figcaption></figure></div>
-    <p class="note tiny">시연 방 화면(포인트 사기는 가짜 결제). 출처: TechCrunch 2022.7.11(NGL), 지디넷코리아 2010.4.1(싸이월드). 구성·가격은 Gemini 회의(주워왔어 012). 먼저 잴 숫자: 무료 이끼 바닥을 받은 사람 중 다른 꾸미기를 산 비율.</p>` },
+  { covers: ['수익 모델'], cls: 'rev', html: `
+    <div class="rv-l"><h2>사진 넣기는 공짜,<br>궁금함과 자랑에 돈을 낸다</h2><div class="nums"><div><b>2P</b><span>보낸 사람 열기</span></div><div><b>29~39P</b><span>꾸미기 세트</span></div><div><b>약 1,000억 원</b><span>싸이월드 도토리(2009)</span></div></div></div>
+    <div class="rv-r"><figure><img src="img/rev-juwo-away.jpg" alt=""><figcaption>장면 속 병</figcaption></figure><figure><img src="img/rev-juwo-bring.jpg" alt=""><figcaption>테이블로 슉</figcaption></figure><figure><img src="img/rev-juwo-decor.jpg" alt=""><figcaption>꾸미기 가게</figcaption></figure></div>` },
 
   { covers: ['외부 공개 판단'], html: `
     <h2>링크만 받은 친구도<br>여기까지는 혼자 쓸 수 있다</h2>
@@ -104,4 +95,9 @@ export const SLIDES = [
     <h2>오늘 길에서 친구 생각이 나면,<br><span class="hl">주워 와</span></h2>
     <p class="lead" data-url></p>
     <p class="by">감사합니다</p>` },
+  { cls: 'refs', html: `
+    <h2>참고와 출처</h2>
+    <div class="rows">
+      <div><span class="k">10쪽</span><span class="v">시연 방 화면(포인트 사기는 가짜 결제). 출처: TechCrunch 2022.7.11(NGL), 지디넷코리아 2010.4.1(싸이월드). 구성·가격은 Gemini 회의(주워왔어 012). 먼저 잴 숫자: 무료 이끼 바닥을 받은 사람 중 다른 꾸미기를 산 비율.</span></div>
+    </div>` },
 ];
