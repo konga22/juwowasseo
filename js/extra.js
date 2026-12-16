@@ -32,7 +32,7 @@ export async function cardRoute(view, jarId) {
   try { url = await drawCard(b, jar); } catch (e) { console.error(e); view.querySelector('p').textContent = '카드를 못 만들었어요. 다시 열어 주세요'; return; }
   const link = linkOf(b.code);
   view.querySelector('section').innerHTML = `<a class="back" href="${jarId ? '#/full/' + jarId : '#/'}" aria-label="뒤로">${ICON.back}</a>
-    <img src="${url}" alt="9:16 유리병 카드"><p>저장하면 스토리 링크에 붙일 주소도 같이 복사돼요</p>
+    <img src="${url}" alt="유리병 이미지"><p>저장하면 스토리 링크에 붙일 주소도 같이 복사돼요</p>
     <div class="foot"><button class="big" id="sv">저장하기</button><span class="sub" style="margin-top:6px">안 되면 카드를 길게 눌러 저장해 주세요</span></div>`;
   view.querySelector('#sv').onclick = async () => {
     copy(link);

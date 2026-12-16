@@ -147,7 +147,7 @@ export async function fullRoute(view, jarId) {
         ${!info.total ? '<div><span class="sub">아직 우리끼리만 아는 병이에요</span></div>' : ''}
       </div>
     </div>
-    <div class="foot">${locked ? `<button class="big" id="open">본 사람 한 명 열기 · ${st.UNLOCK_COST}P</button><button class="link" id="card">9:16 저장</button>` : '<button class="big" id="card">9:16 저장</button>'}</div>
+    <div class="foot">${locked ? `<button class="big" id="open">본 사람 한 명 열기 · ${st.UNLOCK_COST}P</button><button class="link" id="card">이미지 저장</button>` : '<button class="big" id="card">이미지 저장</button>'}</div>
   </section>`;
   view.querySelector('#open')?.addEventListener('click', async (e) => {
     const k = locked.key;   // 가장 많이 본 잠긴 사람부터 연다

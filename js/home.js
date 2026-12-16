@@ -136,7 +136,7 @@ export async function homeRoute(view, q) {
     const fulls = mineNow && bb ? st.fullJars(bb) : [];
     const sealedN = mineNow ? jar.pieces.filter((p) => p.anon && !st.from(p)).length : 0;
     const showPt = st.points() > 0 || sealedN > 0;
-    view.querySelector('.tright').innerHTML = `${mineNow && tab === 'jar' ? '<button class="pill" id="deco" aria-label="내 병 꾸미기">꾸미기</button>' : ''}${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}${mineNow && jar.pieces.length ? '<button class="pill" id="story" aria-label="9:16 유리병 카드 저장">저장</button>' : ''}`;
+    view.querySelector('.tright').innerHTML = `${mineNow && tab === 'jar' ? '<button class="pill" id="deco" aria-label="내 병 꾸미기">꾸미기</button>' : ''}${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}${mineNow && jar.pieces.length ? '<button class="pill" id="story" aria-label="유리병 이미지 저장">저장</button>' : ''}`;
     view.querySelector('.subbar').innerHTML = `<div class="nm">${mineNow ? '내' : esc(iga(cur.nick).replace(/[이가]$/, '') + '의')} 병 <small class="cnt">${jar.pieces.length}/12</small>${cur.ex ? '<small class="ex">예시</small>' : ''}</div>
       ${!mineNow && bb && st.decorOf(jar) && st.decorOf(jar).bg ? `<button class="trydeco" id="try">이 꾸미기 내 병에 입혀 보기</button>` : ''}
       ${mineNow ? `<div class="toggle"><button class="${tab === 'jar' ? 'on' : ''}" data-t="jar">병</button><button class="${tab === 'cal' ? 'on' : ''}" data-t="cal">달력</button><button class="${tab === 'vault' ? 'on' : ''}" data-t="vault">보관함${fulls.length ? ` ${fulls.length}` : ''}</button></div>` : ''}`;
