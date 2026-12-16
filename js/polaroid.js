@@ -27,8 +27,8 @@ export async function paintPolaroid(p, { guest = false, w = 256, latest = false 
   const hide = guest && p.secret;
   try {
     if (hide) {
-      const im = await loadImage(p.mosaic || await mosaic(photoSrc(p)));
-      x.imageSmoothingEnabled = false; x.drawImage(im, pad, pad, ph, ph); x.imageSmoothingEnabled = true;
+      const im = await loadImage(await mosaic(p.mosaic || photoSrc(p)));
+      x.drawImage(im, pad, pad, ph, ph);
       lock(x, pad + ph - w * .16, pad + ph - w * .16, w * .12);
     } else if (p.sticker) {
       x.fillStyle = '#EFEAE3'; x.fillRect(pad, pad, ph, ph);

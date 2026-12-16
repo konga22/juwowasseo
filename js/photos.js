@@ -73,11 +73,12 @@ export async function mosaic(src) {
   const key = 'mz:' + src.slice(-64);
   if (cache.has(key)) return cache.get(key);
   const im = await loadImage(src);
-  const t = document.createElement('canvas'); t.width = t.height = 10;
-  t.getContext('2d').drawImage(im, 0, 0, 10, 10);
-  const c = document.createElement('canvas'); c.width = c.height = 200;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, 200, 200);
-  const out = c.toDataURL('image/png'); cache.set(key, out); return out;
+  // 네모 칸 모자이크 대신 부드럽게 뭉갠 흐림(작게 줄였다가 단계별로 부드럽게 키운다). 이미 네모로 올라간 모자이크도 이걸 거치면 흐림이 된다
+  const step = (src2, n) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src2, 0, 0, n, n); return c; };
+  let c = step(step(im, 48), 7);
+  c = step(step(step(c, 20), 64), 200);
+  const x = c.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(0, 0, 200, 200);   // 살짝 뿌옇게
+  const out = c.toDataURL('image/jpeg', .85); cache.set(key, out); return out;
 }
 
 // 가위로 싹둑 자른 스티커: 가운데를 8각형으로 오리고 흰 종이 테두리(투명 배경 PNG)
