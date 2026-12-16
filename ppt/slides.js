@@ -25,7 +25,7 @@ export const SLIDES = [
     <h2>같은 붕어빵 한 장,<br>보내는 곳만 바꾸면 부담이 사라진다</h2>
     <div class="two">
       <div class="side"><h3>카톡으로 보내면</h3><p>답장을 기다리게 된다. 대화가 안 이어지면 어색하게 끝나고, 한 주 뒤엔 대화창 위로 밀려나 없다.</p></div>
-      <div class="side on"><h3>하은이 병에 넣으면</h3><p>사진 아래 여백에 “너 슈크림파잖아” 한 줄. 답장할 필요 없이 병에 조각이 하나 늘 뿐이다.</p><p>12장이 차면 마개가 닫히고 “○○가 채워 준 한 병”이 9:16 카드로 남는다.</p></div>
+      <div class="side on withshot"><img class="sideshot" src="img/cmp-juwo-piece.jpg" alt=""><h3>하은이 병에 넣으면</h3><p>사진 아래 여백에 “너 슈크림파잖아” 한 줄. 답장할 필요 없이 병에 조각이 하나 늘 뿐이다.</p><p>12장이 차면 마개가 닫히고 “○○가 채워 준 한 병”이 9:16 카드로 남는다.</p></div>
     </div>
     <p class="note">다시 열 이유도 여기서 생긴다. 이름 없이 온 조각은 누가 보냈는지 궁금하고, 조각을 보낼 때마다 쌓이는 포인트로 열 수 있다.</p>` },
 
@@ -43,10 +43,10 @@ export const SLIDES = [
 
   { covers: ['조건 변경'], html: `
     <h2>같은 병인데,<br>누가 보느냐에 따라 다르게 보인다</h2>
-    <p class="lead">조각을 넣을 때 ‘구경 온 친구에겐?’에서 사진 공개와 모자이크 비밀 중 하나를 고른다. 모자이크 비밀로 넣으면 같은 자리가 사람마다 달라진다. 실서버에서 두 폰을 나란히 놓고 확인했다.</p>
+    <p class="lead">조각을 넣을 때 ‘모자이크 비밀’을 고르면 같은 자리가 사람마다 달라진다. 실서버에서 두 폰을 나란히 놓고 확인했다.</p>
     <div class="two">
-      <div class="side on"><h3>병 주인</h3><p>사진과 한 줄이 선명하게 보인다. 원본은 주인만 읽을 수 있는 통로로 받는다.</p></div>
-      <div class="side"><h3>구경 온 다른 친구</h3><p>같은 자리에 모자이크와 자물쇠. 한 줄과 보낸 사람 이름은 비어서 온다. 남의 조각을 열려고 하면 서버가 “병 주인만 할 수 있어요”로 거절한다.</p></div>
+      <div class="side on withshot"><img class="sideshot" src="img/cmp-juwo-secret-owner.jpg" alt=""><h3>병 주인</h3><p>사진과 한 줄이 선명하게 보인다. 원본은 주인만 읽을 수 있는 통로로 받는다.</p></div>
+      <div class="side withshot"><img class="sideshot" src="img/cmp-juwo-secret-see.jpg" alt=""><h3>구경 온 다른 친구</h3><p>같은 자리에 모자이크와 자물쇠. 한 줄과 보낸 사람 이름은 비어서 온다. 남의 조각을 열려고 하면 서버가 “병 주인만 할 수 있어요”로 거절한다.</p></div>
     </div>` },
 
   { covers: ['예외 상황 대응'], html: `
