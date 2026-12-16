@@ -52,6 +52,7 @@ function makeHost(THREE, box) {
       m.opacity = m.userData.op0 * k;
     }
     scene.background = bgColor.clone().lerp(new THREE.Color(bd.w.sky), k);
+    H.tint?.(bd.w.table, k);   // 테이블 판도 장면 색으로
     H.frame();   // 테이블 화면은 배경이 나타나는 만큼 카메라를 들어 뒤 장면을 더 보인다
   }
   function fadeTo(bd, to, ms, done) {
@@ -60,7 +61,7 @@ function makeHost(THREE, box) {
     H.anims.push((t) => { if (bd.tok !== my) return true; const k = Math.min((t - s0) / ms, 1); showK(bd, from + (to - from) * ease(k)); if (k >= 1) { done?.(); return true; } return false; });
     H.wake();
   }
-  function drop(bd) { scene.remove(bd.w.g); bd.w.g.traverse((o) => { o.geometry?.dispose(); }); bd.w.mats.forEach((m) => m.dispose()); if (H.bd === bd) H.bd = null; scene.background = bgColor.clone(); }
+  function drop(bd) { H.tint?.(null, 0); scene.remove(bd.w.g); bd.w.g.traverse((o) => { o.geometry?.dispose(); }); bd.w.mats.forEach((m) => m.dispose()); if (H.bd === bd) H.bd = null; scene.background = bgColor.clone(); }
   H.setBackdrop = (kind) => {
     const cur = H.bd;
     if (cur && cur.kind === kind) { fadeTo(cur, 1, 700); return; }
@@ -124,8 +125,8 @@ function buildJar(THREE, { pieces = [], full = false, guest = false, sealed = nu
   const { anims, wake } = H;
   const J = { vel: 0, dragging: false, meshes: [], pieces };
   const group = new THREE.Group(), root = new THREE.Group(); group.add(root);
-  // 병: 옆면 10각 선반(lathe), 플랫 셰이딩
-  const prof = [[0, 0], [.98, 0], [1.1, .14], [1.12, 2.0], [1.0, 2.32], [.64, 2.56], [.6, 2.82], [.7, 2.88], [.7, 3.0], [.6, 3.02]].map(([x, y]) => new THREE.Vector2(x, y));
+  // 병: 옆면 10각 선반(lathe), 플랫 셰이딩. 밑바닥 판은 넣지 않는다(뒷면 유리색이 겹쳐 흰 원판처럼 떠 보였다)
+  const prof = [[.98, 0], [1.1, .14], [1.12, 2.0], [1.0, 2.32], [.64, 2.56], [.6, 2.82], [.7, 2.88], [.7, 3.0], [.6, 3.02]].map(([x, y]) => new THREE.Vector2(x, y));
   const geo = new THREE.LatheGeometry(prof, 10);
   const glass = new THREE.Color(css('--glass'));
   const back = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: glass.clone().multiplyScalar(.88), transparent: true, opacity: .32, side: THREE.BackSide, depthWrite: false, flatShading: true }));
@@ -357,6 +358,14 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   const top = new THREE.Mesh(new THREE.CircleGeometry(R + 1.5, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(css('--bg')).multiplyScalar(.92) }));
   top.material.depthWrite = false; top.renderOrder = -1;
   top.rotation.x = -Math.PI / 2; top.position.set(0, -.02, -R); H.scene.add(top);
+  // 판 두께(앞 가장자리): 흰 원판이 떠 보이지 않게 아래로 한 겹
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.5, R + 1.5, .28, 24, 1, true), new THREE.MeshLambertMaterial({ color: new THREE.Color(css('--bg')).multiplyScalar(.8), flatShading: true }));
+  rim.position.set(0, -.16, -R); H.scene.add(rim);
+  const top0 = top.material.color.clone(), rim0 = rim.material.color.clone(), tc = new THREE.Color();
+  H.tint = (c, k) => {
+    if (c == null) { top.material.color.copy(top0); rim.material.color.copy(rim0); return; }
+    tc.set(c); top.material.color.copy(top0).lerp(tc, k); rim.material.color.copy(rim0).lerp(tc.clone().multiplyScalar(.78), k);
+  };
   const rel = (i) => { let d = i - pos; if (wrap) d = mod(d + n / 2) - n / 2; return d; };
   function ensure(i) {
     if (!jars[i]) { const j = buildJar(THREE, { ...items[i], w: 256 }, H); jars[i] = j; H.jars.push(j); H.scene.add(j.group); if (i === index) j.flipNow(); }
@@ -371,7 +380,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
       j.relayout = () => { const d2 = rel(i), th2 = d2 * A; H.placeAway(j, R * Math.sin(th2), 0, R * (Math.cos(th2) - 1), 1 - .2 * Math.min(Math.abs(d2), 1)); };
       j.group.rotation.y = th; j.relayout();
     }
-    top.rotation.z = pos * A;
+    top.rotation.z = rim.rotation.y = pos * A;
   }
   H.frame = () => {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));

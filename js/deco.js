@@ -38,7 +38,7 @@ export const tintColor = (d) => (d && TINT[d.tint]) || null;
 // 뒷배경 = 병 뒤에 놓인 진짜 로우폴리 장면(조명을 받는 각진 면, 깊이 있음). 종이 오린 판처럼 보이지 않게
 // 모든 것을 입체(상자·각진 원뿔·이십면체)로 쌓는다. 장면의 원점 = 장면 앞 가장자리 가운데 바닥(y=0),
 // 안쪽이 -z. 바닥판은 카메라 쪽(+z)까지 깔아 병·테이블 아래도 그 장면의 바닥이 된다.
-// 돌려주는 것: { g, spot(병이 처음 앉아 있는 자리, 장면 좌표), sky(하늘·안개 색), tick(t), mats(서서히 나타나기용) }
+// 돌려주는 것: { g, spot(병이 처음 앉아 있는 자리, 장면 좌표), sky(하늘·안개 색), table(테이블 판 색), tick(t), mats(서서히 나타나기용) }
 function jitter(geo, amt, seed = 1, zOff = 0) {   // 땅을 울퉁불퉁 각지게. 장면 앞(병·테이블 아래)은 평평하게 두어 테이블 판을 뚫지 않게
   const p = geo.attributes.position; let s = seed;
   for (let i = 0; i < p.count; i++) { s = (s * 9301 + 49297) % 233280; const z = p.getZ(i) + zOff; if (z < -.8) p.setY(i, p.getY(i) - Math.abs(s / 233280 - .5) * amt * Math.min(1, (-z - .8) / 2)); }
@@ -63,9 +63,9 @@ export function buildWorld(T, kind) {
     put(new T.CylinderGeometry(.06 * s, .08 * s, .4 * s, 5), M(0x6B5A48), x, .2 * s, z);
     [[.75, .9, .4], [.58, .75, 1.0], [.4, .6, 1.5]].forEach(([r, h, y]) => { put(new T.ConeGeometry(r * s, h * s, 6), M(c), x, y * s + h * s / 2 - .1 * s, z); if (snow) put(new T.ConeGeometry(r * s * .55, h * s * .4, 6), M(0xF7F9FB), x, y * s + h * s * .8 - .1 * s, z); });
   };
-  let spot, sky;
+  let spot, sky, table;
   if (kind === 'sun') {
-    sky = 0xF3ECE1;
+    sky = 0xF3ECE1; table = 0xC9A983;   // 창가 원목 탁자
     ground(0xE3D3BC, 0, 1);
     for (let k = -6; k <= 6; k++) box(.03, .005, 30, 0xD5C2A7, k * .7, -.05, -2);   // 마루 결
     const wz = -2, wy0 = .5, wy1 = 2.5, wx = 1.5;            // 창 구멍
@@ -106,7 +106,7 @@ export function buildWorld(T, kind) {
     box(.6, .06, .6, 0xC8A882, 3, .5, wz + 1); [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].forEach(([a, b]) => box(.05, .5, .05, 0xB89670, 3 + a, 0, wz + 1 + b));
     spot = new T.Vector3(.75, wy0 - .05, wz + .35);                // 창턱 위
   } else if (kind === 'ruin') {
-    sky = 0xE4ECE8;
+    sky = 0xE4ECE8; table = 0x96A386;   // 이끼 낀 돌판
     ground(0xA9B8A6, .14, 3);
     put(new T.PlaneGeometry(60, 14), B(0xE4ECE8), 0, 6, -24);
     const ruin = (x, z, w, h, d, c, seed) => {
@@ -124,7 +124,7 @@ export function buildWorld(T, kind) {
     box(1.3, .9, 1.1, 0xB7B5AE, -1.5, 0, -1.4); put(new T.DodecahedronGeometry(.5, 0), M(0x7C9A76), -1.5, .92, -1.4).scale.y = .25;   // 병을 올려 둔 무너진 벽돌 단
     spot = new T.Vector3(-1.5, .95, -1.4);
   } else {   // snow
-    sky = 0xDFE6EC;
+    sky = 0xDFE6EC; table = 0xE9EEF2;   // 눈 덮인 벤치 판
     ground(0xF4F7FA, .1, 5);
     put(new T.PlaneGeometry(60, 14), B(0xDFE6EC), 0, 6, -24);
     box(7, 2.8, 2, 0xCCD5DC, 0, 0, -6.5);                                                  // 강의동
@@ -143,7 +143,7 @@ export function buildWorld(T, kind) {
     ticks.push((t) => { const dt = last ? Math.min(t - last, 120) : 0; last = t; for (const f of flakes) { f.y -= f.v * dt; if (f.y < 0) f.y = 5; f.m.position.set(f.x + Math.sin(t / 800 + f.z * 3) * .12, f.y, f.z); f.m.rotation.y = t / 900; } });
     spot = new T.Vector3(bx + .3, .62, bz);
   }
-  return { g, spot, sky, mats, tick: (t) => ticks.forEach((f) => f(t)) };
+  return { g, spot, sky, table, mats, tick: (t) => ticks.forEach((f) => f(t)) };
 }
 
 // 병 속 테라리움: 바닥 + 소품 + 반딧불 + 리본. 병 몸통(root)에 붙어 같이 돈다.
