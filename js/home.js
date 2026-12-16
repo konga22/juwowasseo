@@ -136,11 +136,14 @@ export async function homeRoute(view, q) {
     const fulls = mineNow && bb ? st.fullJars(bb) : [];
     const sealedN = mineNow ? jar.pieces.filter((p) => p.anon && !st.from(p)).length : 0;
     const showPt = st.points() > 0 || sealedN > 0;
-    view.querySelector('.tright').innerHTML = `${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}${mineNow && jar.pieces.length ? '<button class="pill" id="story" aria-label="9:16 유리병 카드 저장">저장</button>' : ''}`;
+    view.querySelector('.tright').innerHTML = `${mineNow && tab === 'jar' ? '<button class="pill" id="deco" aria-label="내 병 꾸미기">꾸미기</button>' : ''}${showPt ? `<button class="pill pt" id="pt" aria-label="내 포인트 지갑">${st.points()}P</button>` : ''}${mineNow && jar.pieces.length ? '<button class="pill" id="story" aria-label="9:16 유리병 카드 저장">저장</button>' : ''}`;
     view.querySelector('.subbar').innerHTML = `<div class="nm">${mineNow ? '내' : esc(iga(cur.nick).replace(/[이가]$/, '') + '의')} 병 <small class="cnt">${jar.pieces.length}/12</small>${cur.ex ? '<small class="ex">예시</small>' : ''}</div>
+      ${!mineNow && bb && st.decorOf(jar) && st.decorOf(jar).bg ? `<button class="trydeco" id="try">이 꾸미기 내 병에 입혀 보기</button>` : ''}
       ${mineNow ? `<div class="toggle"><button class="${tab === 'jar' ? 'on' : ''}" data-t="jar">병</button><button class="${tab === 'cal' ? 'on' : ''}" data-t="cal">달력</button><button class="${tab === 'vault' ? 'on' : ''}" data-t="vault">보관함${fulls.length ? ` ${fulls.length}` : ''}</button></div>` : ''}`;
     view.querySelectorAll('.toggle button').forEach((x) => (x.onclick = () => go(x.dataset.t === 'cal' ? '#/cal' : x.dataset.t === 'vault' ? '#/vault' : '#/')));
     view.querySelector('#pt')?.addEventListener('click', () => openWallet());
+    view.querySelector('#deco')?.addEventListener('click', () => go('#/decor'));
+    view.querySelector('#try')?.addEventListener('click', () => go('#/decor?try=' + encodeURIComponent(cur.code)));
     view.querySelector('#story')?.addEventListener('click', () => go('#/card'));
     view.querySelector('#go').textContent = mineNow || cur.ex ? (room.code ? '방에 친구 초대하기' : '방 만들고 친구 초대하기') : `${cur.nick} 병에 주워다 주기`;
     view.querySelectorAll('#ring [data-k]').forEach((x) => x.classList.toggle('on', +x.dataset.k === i));
@@ -156,6 +159,7 @@ export async function homeRoute(view, q) {
   view.querySelector('#more').onclick = () => {
     const s = sheet(`<div class="menu">
       <button data-m="wallet">포인트 지갑 <span>${st.points()}P</span></button>
+      <button data-m="deco">내 병 꾸미기</button>
       <button data-m="copy">내 병 링크 복사</button>
       <button data-m="send">다른 친구 병에 주워다 주기</button>
       <button data-m="tut">사용법 다시 보기</button>
@@ -163,6 +167,7 @@ export async function homeRoute(view, q) {
     s.el.querySelectorAll('[data-m]').forEach((x) => (x.onclick = () => {
       const m = x.dataset.m; s.close();
       if (m === 'wallet') openWallet();
+      else if (m === 'deco') go('#/decor');
       else if (m === 'copy') copy(linkOf(me.code)).then(() => toast('내 병 링크를 복사했어요'));
       else if (m === 'send') go('#/send');
       else if (m === 'tut') go('#/tut?next=%23%2F');
@@ -179,7 +184,7 @@ export async function homeRoute(view, q) {
   const items = members.map((m, k) => {
     const bb = k === i ? b : cached(m);
     const mine = m.code === me.code;
-    const it = { code: m.code, pieces: bb ? st.currentJar(bb).pieces : ph(m), guest: !mine, sealed };
+    const it = { code: m.code, pieces: bb ? st.currentJar(bb).pieces : ph(m), guest: !mine, sealed, decor: bb ? st.decorOf(st.currentJar(bb)) : null };
     if (mine && k === i) { const f = sessionStorage.getItem('juwo.flip'); if (f) { sessionStorage.removeItem('juwo.flip'); it.flipId = f; it.onFlipped = () => { if (box.isConnected) go('#/p/' + f); }; } }
     return it;
   });
@@ -196,7 +201,7 @@ export async function homeRoute(view, q) {
       if (my !== gen || !box.isConnected || !bb) return;
       await st.resolvePhotos(bb.jars.flatMap((j) => j.pieces));
       if (my !== gen || !box.isConnected) return;
-      api.setPieces(k, st.currentJar(bb).pieces); head(bb);
+      api.setPieces(k, st.currentJar(bb).pieces); api.setDecor?.(k, st.decorOf(st.currentJar(bb))); head(bb);
     }
     watchCur(bb);
   }

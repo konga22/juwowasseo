@@ -2,6 +2,7 @@
 // 규칙: 플랫 셰이딩, 면 수 적게, 따뜻한 방향광 1개 + 크림 주변광 1개, 광택·반사·굴절 없음,
 // 가만히 서 있다가 손가락으로 건드릴 때만 돈다(첫 방문에 한 번만 살짝 까딱), 안 움직이면 그리기 멈춤.
 import { paintPolaroid, paintSeal } from './polaroid.js';
+import { buildBackdrop, buildTerrarium, tintColor } from './deco.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,8 +36,23 @@ function makeHost(THREE, box) {
   const camera = new THREE.PerspectiveCamera(28, 1, .1, 80);
   scene.add(new THREE.AmbientLight(0xF5EDE2, 1.55));
   const sun = new THREE.DirectionalLight(0xFFF6E8, 1.5); sun.position.set(3, 6, 5); scene.add(sun);
-  const H = { renderer, scene, camera, anims: [], jars: [], raf: 0, step: null, busy: () => false, frame: () => {}, dead: false };
+  scene.add(camera);   // 뒷배경 판을 카메라에 붙인다
+  const H = { renderer, scene, camera, anims: [], jars: [], raf: 0, step: null, busy: () => false, frame: () => {}, dead: false, amb: 0, ambLast: 0, tmo: 0, bd: null, bdKind: null };
   let lastT = 0, slow = 0;
+  // 꾸미기 움직임(커튼·나무·눈·반딧불): 들어올 때·만질 때 6초만, 초당 18번쯤. 동작 줄이기면 멈춘 그림
+  H.poke = () => { if (reduced() || H.dead) return; H.amb = performance.now() + 6000; H.wake(); };
+  const ambTick = (t) => { H.bd?.userData.tick(t); for (const j of H.jars) j.decorG?.userData.tick(t); };
+  H.setBackdrop = (kind, force) => {
+    if (kind === H.bdKind && !force) return;
+    if (H.bd) { camera.remove(H.bd); H.bd.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); H.bd = null; }
+    H.bdKind = kind || null;
+    scene.background = new THREE.Color(css('--bg'));
+    if (!kind) return H.wake();
+    camera.updateMatrixWorld();
+    const D = 20, g = buildBackdrop(THREE, kind, camera.aspect || .6, H.ground ? H.ground() : -.6);
+    g.position.z = -D; g.scale.setScalar(D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02);
+    camera.add(g); H.bd = g; g.userData.tick(performance.now()); H.wake();
+  };
   H.wake = () => { if (!H.raf) H.raf = requestAnimationFrame(loop); };
   function loop(t) {
     H.raf = 0;
@@ -44,20 +60,27 @@ function makeHost(THREE, box) {
     if (dt > 50 && dt < 1000) { if (++slow > 12 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); H.jars.forEach((j) => (j.edges.visible = false)); H.fit(); } } else if (dt < 34) slow = 0; // 연달아 버벅이면 화질 낮춤
     for (const j of H.jars) if (!j.dragging && Math.abs(j.vel) > .0004) { j.root.rotation.y += j.vel * dt; j.vel *= Math.pow(.93, dt / 16); }
     H.step?.(dt);
+    if (t < H.amb && t - H.ambLast >= 50) { H.ambLast = t; ambTick(t); }
     for (let i = H.anims.length - 1; i >= 0; i--) if (H.anims[i](t)) H.anims.splice(i, 1);
     renderer.render(scene, camera);
-    if (H.jars.some((j) => j.dragging || Math.abs(j.vel) > .0004) || H.anims.length || H.busy()) H.raf = requestAnimationFrame(loop); else lastT = 0;
+    if (H.jars.some((j) => j.dragging || Math.abs(j.vel) > .0004) || H.anims.length || H.busy()) H.raf = requestAnimationFrame(loop);
+    else {
+      lastT = 0;   // 쉬다 다시 그릴 때 '느린 프레임'으로 세지 않게
+      if (performance.now() < H.amb) { H.raf = -2; H.tmo = setTimeout(() => { if (H.dead) return; H.raf = 0; H.wake(); }, 55); }
+    }
   }
   H.fit = () => {
     const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h; H.frame(); camera.updateProjectionMatrix(); H.wake();
+    renderer.setSize(w, h, false); const was = camera.aspect; camera.aspect = w / h; H.frame(); camera.updateProjectionMatrix();
+    if (H.bdKind && Math.abs(was - camera.aspect) > .01) H.setBackdrop(H.bdKind, true);
+    H.wake();
   };
   box.innerHTML = ''; box.appendChild(renderer.domElement);
   const ro = new ResizeObserver(H.fit); ro.observe(box);
   H.dispose = () => {
     if (H.dead) return; H.dead = true;
     H.jars.forEach((j) => (j.dead = true));
-    cancelAnimationFrame(H.raf); H.raf = -1; ro.disconnect();
+    cancelAnimationFrame(H.raf); clearTimeout(H.tmo); H.raf = -1; ro.disconnect();
     scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((mm) => { mm.map?.dispose(); mm.dispose(); }); });
     renderer.dispose();
   };
@@ -65,7 +88,7 @@ function makeHost(THREE, box) {
 }
 
 // 병 하나(유리·마개·그림자·조각)를 만든다. group = 자리(테이블에서 움직임), root = 손으로 돌리는 몸통
-function buildJar(THREE, { pieces = [], full = false, guest = false, sealed = null, flipId = null, onFlipped = null, w = 384 }, H) {
+function buildJar(THREE, { pieces = [], full = false, guest = false, sealed = null, flipId = null, onFlipped = null, w = 384, decor = null }, H) {
   const { anims, wake } = H;
   const J = { vel: 0, dragging: false, meshes: [], pieces };
   const group = new THREE.Group(), root = new THREE.Group(); group.add(root);
@@ -79,6 +102,16 @@ function buildJar(THREE, { pieces = [], full = false, guest = false, sealed = nu
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 15), new THREE.LineBasicMaterial({ color: css('--glass-edge'), transparent: true, opacity: .55, depthWrite: false }));
   edges.renderOrder = 4;
   root.add(back, front, edges);
+  // 꾸미기: 유리 색 + 병 속 테라리움(병과 같이 돈다)
+  function setDecor(d) {
+    J.decor = d || null;
+    if (J.decorG) { root.remove(J.decorG); J.decorG.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
+    const tc = tintColor(d), c = tc ? new THREE.Color(tc) : glass;
+    front.material.color.copy(c); back.material.color.copy(c.clone().multiplyScalar(.88));
+    front.material.opacity = tc ? .2 : .12; back.material.opacity = tc ? .42 : .32;
+    J.decorG = buildTerrarium(THREE, d); J.decorG.userData.tick(performance.now()); root.add(J.decorG); wake();
+  }
+  setDecor(decor);
   // 바닥 그림자: 납작한 10각형 한 장(돌지 않음)
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.35, 10), new THREE.MeshBasicMaterial({ color: css('--ink'), transparent: true, opacity: .07, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = .004; group.add(shadow);
@@ -196,7 +229,7 @@ function buildJar(THREE, { pieces = [], full = false, guest = false, sealed = nu
     anims.push((t) => { const k = Math.min(Math.max((t - s0) / 900, 0), 1); root.rotation.y = Math.sin(k * Math.PI * 2) * .16 * (1 - k); return k >= 1; });
     wake();
   }
-  return Object.assign(J, { group, root, cork, edges, drop, closeLid, flipNow, setPieces, nudge });
+  return Object.assign(J, { group, root, cork, edges, drop, closeLid, flipNow, setPieces, nudge, setDecor });
 }
 
 // 손가락으로 병 돌리기 + 탭으로 조각 고르기(pointer 사건 한 묶음). 병 하나 화면과 테이블 가운데 병이 같이 쓴다
@@ -225,12 +258,13 @@ function spinner(THREE, H) {
   };
 }
 
-export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null } = {}) {
+export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null, decor = null } = {}) {
   box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
   const THREE = await loadThree();
   if (!THREE) return mountFlat(box, { pieces, guest, onPick, sealed, flipId, onFlipped });
   const H = makeHost(THREE, box), { camera } = H;
-  const jar = buildJar(THREE, { pieces, full, guest, sealed, flipId, onFlipped }, H);
+  H.ground = () => new THREE.Vector3(0, 0, 0).project(camera).y;   // 병 바닥 높이에 배경 땅선을 맞춘다
+  const jar = buildJar(THREE, { pieces, full, guest, sealed, flipId, onFlipped, decor }, H);
   H.scene.add(jar.group); H.jars.push(jar);
   H.frame = () => {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -246,18 +280,20 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     H.dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick, sealed: (p) => sealed?.(p) && p.id !== flipId });
   });
   const sp = spinner(THREE, H);
-  el.addEventListener('pointerdown', (e) => { try { el.setPointerCapture(e.pointerId); } catch {} sp.down(e, jar); });
+  el.addEventListener('pointerdown', (e) => { try { el.setPointerCapture(e.pointerId); } catch {} sp.down(e, jar); H.poke(); });
   el.addEventListener('pointermove', (e) => sp.move(e, box));
   const up = (e) => sp.up(e, onPick);
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   if (nudge) jar.nudge();
   H.fit();
+  H.setBackdrop(decor?.bg); H.poke();
   jar.flipNow();
   return {
     drop: (p, o) => (flat ? flat.drop(p, o) : jar.drop(p, o)),
     closeLid: (f) => (flat ? flat.closeLid(f) : jar.closeLid(f)),
     dispose: () => (flat ? flat.dispose() : H.dispose()),
     count: () => (flat ? flat.count() : jar.meshes.length),
+    setDecor: (d) => { if (flat) return; jar.setDecor(d); H.setBackdrop(d?.bg); H.poke(); },
   };
 }
 
@@ -279,6 +315,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   }
   const H = makeHost(THREE, box), { camera } = H, el = H.renderer.domElement;
   const wrap = n >= 3, R = 3.3, A = .7;
+  H.ground = () => new THREE.Vector3(0, 0, -2 * R - 1.5).project(camera).y;   // 테이블 먼 가장자리에 배경 땅선을 맞춘다
   const mod = (k) => ((k % n) + n) % n;
   let pos = index, target = index, sliding = false;
   const jars = new Array(n).fill(null);
@@ -311,6 +348,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   function settle() {
     const k = mod(Math.round(pos));
     if (k !== active) { const prev = jars[active]; if (prev) { prev.vel = 0; } active = k; onFocus?.(k); }
+    H.setBackdrop(items[active].decor?.bg); H.poke();
   }
   H.step = (dt) => {
     if (sliding || pos === target) return;
@@ -328,6 +366,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   let mode = null, sx = 0, lx = 0, lt = 0, t0 = 0, p0 = 0, vx = 0, moved = 0;
   el.addEventListener('pointerdown', (e) => {
     try { el.setPointerCapture(e.pointerId); } catch {}
+    H.poke();
     if (!sliding && pos === target && onCenter(e)) { mode = 'spin'; return sp.down(e, ensure(active)); }
     mode = 'slide'; sliding = true; p0 = pos; sx = lx = e.clientX; lt = t0 = performance.now(); vx = 0; moved = 0; H.wake();
   });
@@ -364,11 +403,13 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (lost) return; lost = true; H.dispose(); mountFlat(box, { ...items[active], onPick: (id) => onPick?.(active, id) }); });
 
   layout(); H.fit();
+  H.setBackdrop(items[active].decor?.bg); H.poke();
   if (nudge) ensure(active).nudge();
   return {
     // 옆 병으로(이름 줄을 눌렀을 때): 가까운 쪽으로 돈다
     focus(k) { const d = wrap ? mod(k - Math.round(pos) + n / 2) - n / 2 : k - Math.round(pos); target = Math.round(pos) + Math.round(d); if (target === pos) settle(); H.wake(); },
     setPieces(k, ps) { items[k].pieces = ps; if (jars[k]) jars[k].setPieces(ps); },
+    setDecor(k, d) { items[k].decor = d; if (jars[k]) jars[k].setDecor(d); if (k === active) { H.setBackdrop(d?.bg); H.poke(); } },
     drop: (p, o) => ensure(active).drop(p, o),
     closeLid: (f) => ensure(active).closeLid(f),
     dispose: () => H.dispose(),

@@ -6,6 +6,7 @@ import { pickRoute, sendRoute, seeRoute } from './send.js';
 import { pieceRoute, unlockRoute, adRoute, buyRoute, fullRoute } from './piece.js';
 import { launchRoute, cardRoute } from './extra.js';
 import { tutRoute } from './tut.js';
+import { decorRoute } from './decorate.js';
 
 routes.push(
   [/^\/$/, (v) => homeRoute(v)],
@@ -25,6 +26,7 @@ routes.push(
   [/^\/card(?:\/([\w-]+))?$/, cardRoute],
   [/^\/launch$/, launchRoute],
   [/^\/tut(?:\?(.*))?$/, tutRoute],
+  [/^\/decor(?:\?(.*))?$/, decorRoute],
 );
 
 // ?demo=1 : 시연용 가짜 데이터로 처음부터(발표 리셋 주소). ?fresh=1 : 아무것도 없는 새 사람

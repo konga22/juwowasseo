@@ -304,3 +304,31 @@ h1 { font-family: var(--f-title); font-weight: 400; font-size: var(--t-title); l
 .ring button small { font-size: 11px; opacity: .6; }
 .subbar .nm .ex { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--shade); font-size: 11px; font-weight: 600; font-family: var(--f-body); color: var(--ink-soft); vertical-align: 2px; }
 .home.table .tright { display: contents; }
+
+/* 병 꾸미기(js/decorate.js): 위 병 미리보기, 아래 목록. 상자 대신 줄로 나누고, 고른 줄은 포인트 색 점 하나로만 */
+.decor .jarbox { flex: 1 1 44%; min-height: 220px; }
+.decor .shop { flex: 1 1 56%; min-height: 0; display: flex; flex-direction: column; padding: 0 20px; }
+.decor .tryline { margin: 4px 0 6px; font-size: 14px; color: var(--ink); }
+.decor .dtabs { flex: none; display: flex; gap: 18px; border-bottom: 1px solid var(--line); }
+.decor .dtabs button { height: 40px; font-size: 15px; color: var(--ink-soft); }
+.decor .dtabs button.on { color: var(--ink); font-family: var(--f-title); font-size: 16px; box-shadow: inset 0 -2px 0 var(--ink); }
+.decor .rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; }
+.decor .row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 2px 12px 14px; border-bottom: 1px solid var(--line); text-align: left; position: relative; }
+.decor .row .sw { flex: none; width: 22px; height: 22px; clip-path: polygon(50% 0, 100% 28%, 100% 72%, 50% 100%, 0 72%, 0 28%); }
+.decor .row .sws { flex: none; display: grid; grid-template-columns: 14px 14px; gap: 2px; }
+.decor .row .sws .sw { width: 14px; height: 14px; }
+.decor .row .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.decor .row .t b { font-weight: 400; font-size: 16px; }
+.decor .row .t small { font-size: 12.5px; color: var(--ink-soft); line-height: 1.4; }
+.decor .row .p { flex: none; font-family: var(--f-title); font-size: 16px; color: var(--ink); display: flex; gap: 6px; align-items: baseline; }
+.decor .row .p s { font-family: var(--f-body); font-size: 12px; color: var(--ink-soft); }
+.decor .row .p em { font-style: normal; font-family: var(--f-body); font-size: 13px; color: var(--ink-soft); }
+.decor .row.on .t b { font-family: var(--f-title); }
+.decor .row.on::before { content: ''; position: absolute; left: 2px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--point); }
+.decor .cap { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+.decor .more { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
+.decor .foot { padding: 8px 20px calc(18px + env(safe-area-inset-bottom)); }
+.decor .foot .big { width: 100%; }
+.decor .foot .big[disabled] { opacity: .35; }
+.decor .foot .sub { margin-top: 4px; font-size: 12.5px; color: var(--ink-soft); }
+.subbar .trydeco { flex: none; height: 30px; padding: 0 12px; font-size: 13px; color: var(--ink); background: var(--shade); clip-path: polygon(var(--cut-sm) 0, calc(100% - var(--cut-sm)) 0, 100% 50%, calc(100% - var(--cut-sm)) 100%, var(--cut-sm) 100%, 0 50%); }

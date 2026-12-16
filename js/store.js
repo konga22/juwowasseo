@@ -18,13 +18,13 @@ function seed() {
   const jisu = {
     code: 'JISU', owner: '지수',
     jars: [
-      { id: 'j0', full: true, pieces: [
+      { id: 'j0', full: true, decor: { bg: 'snow', floor: 'pebble', things: ['hut', 'fly'], tint: 'peach' }, pieces: [
         p(20, '하은', '이거 너 필통이랑 똑같음', { ago: 60 }), p(21, '하은', '편의점 신상', { ago: 58 }), p(22, '도윤', '네가 좋아하는 색', { ago: 55 }),
         p(23, '하은', '횡단보도 앞에서', { ago: 52 }), p(24, '민수', 'ㅋㅋㅋ', { ago: 50 }), p(25, '하은', '이거 사 줄까', { ago: 47 }),
         p(26, '도윤', '이 컵 너 같음', { ago: 45 }), p(27, '하은', '빨리 와', { ago: 43 }), p(28, '민수', '비 온다', { ago: 41 }),
         p(29, '하은', '찾았다', { ago: 39 }), p(30, '도윤', '왜 이렇게 생김', { ago: 37 }), p(31, '하은', '한 병 끝!', { ago: 35 }),
       ] },
-      { id: 'j1', full: false, pieces: [
+      { id: 'j1', full: false, decor: { floor: 'moss' }, pieces: [
         p(1, '민수', '다이소에서 보자마자 너 생각남', { ago: 21 }),
         p(2, '하은', '완전 너ㅋㅋ', { ago: 19 }),
         p(3, '도윤', '이거 왜 웃기지', { ago: 17, sticker: true }),
@@ -41,10 +41,10 @@ function seed() {
     // 다 찬 병 열람 기록(진짜 기록만 언락으로 보인다)
     views: { j0: [['민수', 7], ['하은', 5], ['서연', 3], ['도윤', 2]], j0_link: 4 },
   };
-  const minsu = { code: 'MINSU', owner: '민수', jars: [{ id: 'm1', full: false, pieces: [
+  const minsu = { code: 'MINSU', owner: '민수', jars: [{ id: 'm1', full: false, decor: { bg: 'ruin', floor: 'moss', things: ['fern', 'hut', 'fly'] }, pieces: [
     p(40, '지수', '너 이거 좋아하잖아', { ago: 6 }), p(41, '하은', '민수 닮음', { ago: 4 }), p(42, '도윤', 'ㅋㅋ', { ago: 2 }),
   ] }], views: {} };
-  const haeun = { code: 'HAEUN', owner: '하은', jars: [{ id: 'h1', full: false, pieces: [p(43, '민수', '하은이 꺼', { ago: 3 })] }], views: {} };
+  const haeun = { code: 'HAEUN', owner: '하은', jars: [{ id: 'h1', full: false, decor: { bg: 'sun', floor: 'moss', things: ['fern', 'mush'], tint: 'honey' }, pieces: [p(43, '민수', '하은이 꺼', { ago: 3 })] }], views: {} };
   return {
     me: { nick: '지수', code: 'JISU', points: 1 },
     consent: {},       // 조각 id → 주인이 둘 이름 보이기 동의
@@ -64,12 +64,14 @@ export let mode = 'local';
 export async function init({ demo = false, fresh = false } = {}) {
   if (!demo && !fresh && R.configured && await R.probe()) {
     mode = 'remote';
+    loadDecor(false);
     try { S = JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch { S = null; }
     if (!S || !S.bottles) S = { me: null, bottles: {}, visited: [] };
     try { await refreshMe(); } catch (e) { console.warn(e); }
     return mode;
   }
   mode = 'local';
+  loadDecor(demo || fresh);
   if (fresh) { S = seed(); S.me = null; S.visited = []; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} return mode; }
   if (!demo) { try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { S = null; } }
   if (!S || !S.bottles) { S = seed(); if (!demo) { S.me = null; S.visited = []; } save(); }  // 시연이 아니면 '지수'로 시작하지 않는다
@@ -129,6 +131,24 @@ export const isUnlocked = (p) => (mode === 'remote' ? !p.anon || p.mine || p.fro
 // 화면이 보는 보낸 사람: 익명이고 언락 전이면 null(remote는 서버가 아예 안 보낸다)
 export const from = (p) => (mode === 'remote' ? p.from ?? null : isUnlocked(p) ? p._from : null);
 export const consent = (p) => (mode === 'remote' ? !!p.consent : !!S.consent[p.id]);
+// 병 꾸미기(유료). 산 것·꾸민 모양은 이 폰에 둔다(시제품: 서버에는 아직 안 올린다 → 친구 폰에서는 예시·시연 병에서만 보인다)
+const DKEY = 'juwo.decor.v1';
+let D = { decor: {}, owned: {} };
+function loadDecor(reset) {
+  try { D = reset ? null : JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch { D = null; }
+  if (!D || !D.decor) D = { decor: {}, owned: { snow: 1, pebble: 1, hut: 1, fly: 1, peach: 1 } };   // 시연: 보관함 첫 병에 쓴 첫눈 꾸미기는 이미 산 것
+  D.owned.moss = 1;   // 이끼 바닥은 첫 병 선물
+}
+const saveDecor = () => { try { localStorage.setItem(DKEY, JSON.stringify(D)); } catch {} };
+export const decorOf = (jar) => (jar ? (jar.id in D.decor ? D.decor[jar.id] : jar.decor || null) : null);
+export const owns = (id) => !!D.owned[id];
+export function setDecor(jar, d) { D.decor[jar.id] = d; jar.decor = d; saveDecor(); }
+// 꾸미기 사기: 포인트에서 뺀다(서버 모드는 포인트가 서버 값이라 시제품에서는 빼지 않고 산 것으로만 둔다)
+export function buyDecor(list, cost) {
+  if (cost > 0 && mode !== 'remote') { if (!S.me || S.me.points < cost) throw new Error('포인트가 모자라요'); S.me.points -= cost; save(); }
+  list.forEach((k) => (D.owned[k] = 1)); saveDecor();
+}
+
 export function points() { return S.me ? S.me.points || 0 : (S.pendingPoints || 0); }
 
 // "○○가 채워 준 한 병": 가장 많이 넣은 사람(같으면 먼저). 그 사람 조각이 모두 익명이고 언락 전이면 null
