@@ -11,10 +11,9 @@ h1, h2, .mark, .rows .k, .two .side h3, .flow span { font-family: var(--font-d);
 .motif { aspect-ratio: 4 / 5; position: relative; }
 .motif .jb, .motif .jf { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
 .motif .jf { z-index: 2; pointer-events: none; }
-.motif .pc { position: absolute; width: 25%; background: #fff; padding: 2.5% 2.5% 7%; box-shadow: 0 3px 10px rgba(43, 35, 38, .15); }
-.motif .pc i { display: block; aspect-ratio: 1; background: linear-gradient(150deg, #E8DCCB, #C9B7A3); }
-.motif .pc em { position: absolute; left: 8%; bottom: 0; line-height: 1.4; font-family: var(--hand); font-style: normal; font-size: clamp(10px, .85vw, 16px); color: var(--ink); white-space: nowrap; }
-.motif .p1 { left: 23%; bottom: 8%; transform: rotate(-8deg); }
-.motif .p2 { left: 51%; bottom: 9%; transform: rotate(6deg); }
-.motif .p3 { left: 37%; bottom: 33%; transform: rotate(-2deg); }
-.motif .p3 i { background: linear-gradient(150deg, #F1C7D2, #D94E73); }
+.motif .pc { position: absolute; width: 29%; background: #fff; padding: 2.5% 2.5% 7%; box-shadow: 0 3px 10px rgba(43, 35, 38, .15); }
+.motif .pc img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; } /* 시연 방 예시 조각 사진(img/mock, 앱과 같은 파일) */
+.motif .pc em { position: absolute; left: 8%; bottom: 0; line-height: 1.4; font-family: var(--hand); font-style: normal; font-size: clamp(11px, 1vw, 19px); color: var(--ink); white-space: nowrap; }
+.motif .p1 { left: 20%; bottom: 10%; transform: rotate(-8deg); }
+.motif .p2 { left: 51%; bottom: 11%; transform: rotate(6deg); }
+.motif .p3 { left: 35%; bottom: 37%; transform: rotate(-2deg); }
