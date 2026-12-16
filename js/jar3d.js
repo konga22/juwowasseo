@@ -384,9 +384,10 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   }
   H.frame = () => {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const d = Math.max(3.9 / 2 / t, 1.48 / (t * camera.aspect));
     const k = H.bd ? H.bd.k : 0;
-    camera.position.set(0, 1.4 + d * (.42 - .17 * k), d); camera.lookAt(0, 1.15 + .5 * k, -.4);
+    // 꾸미기 장면이 있으면 카메라를 뒤로 빼서 앞 병이 화면을 다 덮지 않고 장면 속 탁자에 놓인 크기로 보이게(사용자 지적 12-17)
+    const d = Math.max(3.9 / 2 / t, 1.48 / (t * camera.aspect)) * (1 + .62 * k);
+    camera.position.set(0, 1.4 + d * (.42 - .2 * k), d); camera.lookAt(0, 1.15 + .9 * k, -.4 - 1.2 * k);
   };
   function settle() {
     const k = mod(Math.round(pos));
