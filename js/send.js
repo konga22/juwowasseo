@@ -156,7 +156,7 @@ export async function seeRoute(view, code) {
     <div class="foot">${owner ? '<span class="sub">친구들 눈에는 이렇게 보여요</span>' : `<a class="link" href="#/b/${code}">나도 하나 주워다 주기</a>`}</div>
   </section>`;
   const box = view.querySelector('#jb');
-  const api = await mountJar(box, { pieces: jar.pieces, guest: true, decor: st.decorOf(jar), onPick: (id) => {
+  const api = await mountJar(box, { pieces: jar.pieces, guest: true, intro: true, decor: st.decorOf(jar), onPick: (id) => {
     const p = jar.pieces.find((x) => x.id === id);
     if (!p) return;
     if (p.secret) { const n = st.mode === 'remote' ? st.from(p) : (!p.anon && st.consent(p) ? p._from : null); return toast(n ? `${n}·${b.owner} 비밀 🔒` : '모자이크 비밀이에요 🔒'); }

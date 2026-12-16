@@ -157,7 +157,7 @@ export async function fullRoute(view, jarId) {
   });
   view.querySelector('#card').onclick = () => go('#/card/' + jarId);
   const box = view.querySelector('#jb');
-  const api = await mountJar(box, { pieces: jar.pieces, full: true, decor: st.decorOf(jar), onPick: (id) => go('#/p/' + id) });
+  const api = await mountJar(box, { pieces: jar.pieces, full: true, intro: true, decor: st.decorOf(jar), onPick: (id) => go('#/p/' + id) });
   onLeave(() => api.dispose());
 }
 

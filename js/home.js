@@ -215,7 +215,7 @@ export async function homeRoute(view, q) {
   const ring = view.querySelector('#ring'); let sx = null;
   ring.addEventListener('pointerdown', (e) => { sx = e.clientX; });
   ring.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40 && n > 1) api?.focus(i + (dx < 0 ? 1 : -1)); });
-  mountTable(box, { items, index: i, onFocus, onPick, nudge: firstTime && !items[i].flipId && items[i].pieces.length > 0 }).then((a) => {
+  mountTable(box, { items, index: i, onFocus, onPick, intro: true, nudge: firstTime && !items[i].flipId && items[i].pieces.length > 0 }).then((a) => {
     api = a;
     if (!box.isConnected) return a.dispose();
     head(b);

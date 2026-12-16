@@ -2,7 +2,7 @@
 // 규칙: 플랫 셰이딩, 면 수 적게, 따뜻한 방향광 1개 + 크림 주변광 1개, 광택·반사·굴절 없음,
 // 가만히 서 있다가 손가락으로 건드릴 때만 돈다(첫 방문에 한 번만 살짝 까딱), 안 움직이면 그리기 멈춤.
 import { paintPolaroid, paintSeal } from './polaroid.js';
-import { buildBackdrop, buildTerrarium, tintColor } from './deco.js';
+import { buildWorld, buildTerrarium, tintColor } from './deco.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,22 +36,56 @@ function makeHost(THREE, box) {
   const camera = new THREE.PerspectiveCamera(28, 1, .1, 80);
   scene.add(new THREE.AmbientLight(0xF5EDE2, 1.55));
   const sun = new THREE.DirectionalLight(0xFFF6E8, 1.5); sun.position.set(3, 6, 5); scene.add(sun);
-  scene.add(camera);   // 뒷배경 판을 카메라에 붙인다
-  const H = { renderer, scene, camera, anims: [], jars: [], raf: 0, step: null, busy: () => false, frame: () => {}, dead: false, amb: 0, ambLast: 0, tmo: 0, bd: null, bdKind: null };
+  const bgColor = new THREE.Color(css('--bg'));
+  const H = { renderer, scene, camera, anims: [], jars: [], raf: 0, step: null, busy: () => false, frame: () => {}, dead: false, amb: 0, ambLast: 0, tmo: 0, bd: null, zFront: -3.2 };
   let lastT = 0, slow = 0;
   // 꾸미기 움직임(커튼·나무·눈·반딧불): 들어올 때·만질 때 6초만, 초당 18번쯤. 동작 줄이기면 멈춘 그림
   H.poke = () => { if (reduced() || H.dead) return; H.amb = performance.now() + 6000; H.wake(); };
-  const ambTick = (t) => { H.bd?.userData.tick(t); for (const j of H.jars) j.decorG?.userData.tick(t); };
-  H.setBackdrop = (kind, force) => {
-    if (kind === H.bdKind && !force) return;
-    if (H.bd) { camera.remove(H.bd); H.bd.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); H.bd = null; }
-    H.bdKind = kind || null;
-    scene.background = new THREE.Color(css('--bg'));
-    if (!kind) return H.wake();
-    camera.updateMatrixWorld();
-    const D = 20, g = buildBackdrop(THREE, kind, camera.aspect || .6, H.ground ? H.ground() : -.6);
-    g.position.z = -D; g.scale.setScalar(D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02);
-    camera.add(g); H.bd = g; g.userData.tick(performance.now()); H.wake();
+  const ambTick = (t) => { H.bd?.w.tick(t); for (const j of H.jars) j.decorG?.userData.tick(t); };
+  // 뒷배경 장면: 병 뒤(z = zFront부터 안쪽)에 놓는다. 나타날 때는 스르륵(0.7초), 넘길 때는 빠르게 사라진다(0.18초)
+  const ease = (k) => 1 - Math.pow(1 - k, 3);
+  function showK(bd, k) {
+    bd.k = k; bd.w.g.visible = k > .001;
+    for (const m of bd.w.mats) {
+      const tr = k < .999 || m.userData.tr0;
+      if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }
+      m.opacity = m.userData.op0 * k;
+    }
+    scene.background = bgColor.clone().lerp(new THREE.Color(bd.w.sky), k);
+    H.frame();   // 테이블 화면은 배경이 나타나는 만큼 카메라를 들어 뒤 장면을 더 보인다
+  }
+  function fadeTo(bd, to, ms, done) {
+    const from = bd.k, s0 = performance.now(), my = (bd.tok = (bd.tok || 0) + 1);
+    if (reduced()) ms = 1;
+    H.anims.push((t) => { if (bd.tok !== my) return true; const k = Math.min((t - s0) / ms, 1); showK(bd, from + (to - from) * ease(k)); if (k >= 1) { done?.(); return true; } return false; });
+    H.wake();
+  }
+  function drop(bd) { scene.remove(bd.w.g); bd.w.g.traverse((o) => { o.geometry?.dispose(); }); bd.w.mats.forEach((m) => m.dispose()); if (H.bd === bd) H.bd = null; scene.background = bgColor.clone(); }
+  H.setBackdrop = (kind) => {
+    const cur = H.bd;
+    if (cur && cur.kind === kind) { fadeTo(cur, 1, 700); return; }
+    const make = () => {
+      if (!kind || H.dead) return H.wake();
+      const w = buildWorld(THREE, kind); w.g.position.z = H.zFront; w.mats.forEach((m) => { m.userData.op0 = m.opacity; m.userData.tr0 = m.transparent; });
+      scene.add(w.g); const bd = { kind, w, k: 0 }; H.bd = bd; showK(bd, 0); w.tick(performance.now()); fadeTo(bd, 1, 700); H.poke();
+    };
+    if (cur) { cur.dying = true; fadeTo(cur, 0, 180, () => { drop(cur); make(); }); } else make();
+  };
+  H.dimBackdrop = () => { if (H.bd && !H.bd.dying && H.bd.k > 0) fadeTo(H.bd, 0, 180); };
+  // 패키지 병은 처음에 장면 속 자리(창턱·벽돌 단·벤치)에 앉아 있다가, 누르면 제자리로 슉 날아온다
+  H.spot = () => (H.bd ? H.bd.w.spot.clone().add(new THREE.Vector3(0, 0, H.zFront)) : null);
+  H.placeAway = (j, x, y, z, s) => {
+    const a = j.away || 0, sp = a > 0 && H.spot();
+    if (!sp) { j.group.position.set(x, y, z); j.group.scale.setScalar(s); return; }
+    const arc = Math.sin(a * Math.PI) * .9;   // 날아올 때 살짝 포물선
+    j.group.position.set(x + (sp.x - x) * a, y + (sp.y - y) * a + arc, z + (sp.z - z) * a);
+    j.group.scale.setScalar(s + (.5 - s) * a);
+  };
+  H.bring = (j, onEnd) => {
+    if (!j.away || j.bringing) return; j.bringing = true;
+    const s0 = performance.now(), ms = reduced() ? 1 : 520;
+    H.anims.push((t) => { const k = Math.min((t - s0) / ms, 1); j.away = 1 - (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2); j.relayout?.(); if (k >= 1) { j.away = 0; j.bringing = false; j.relayout?.(); navigator.vibrate?.(12); onEnd?.(); return true; } return false; });
+    H.wake();
   };
   H.wake = () => { if (!H.raf) H.raf = requestAnimationFrame(loop); };
   function loop(t) {
@@ -71,9 +105,7 @@ function makeHost(THREE, box) {
   }
   H.fit = () => {
     const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); const was = camera.aspect; camera.aspect = w / h; H.frame(); camera.updateProjectionMatrix();
-    if (H.bdKind && Math.abs(was - camera.aspect) > .01) H.setBackdrop(H.bdKind, true);
-    H.wake();
+    renderer.setSize(w, h, false); camera.aspect = w / h; H.frame(); camera.updateProjectionMatrix(); H.wake();
   };
   box.innerHTML = ''; box.appendChild(renderer.domElement);
   const ro = new ResizeObserver(H.fit); ro.observe(box);
@@ -258,12 +290,11 @@ function spinner(THREE, H) {
   };
 }
 
-export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null, decor = null } = {}) {
+export async function mountJar(box, { pieces = [], full = false, guest = false, onPick, nudge = false, sealed = null, flipId = null, onFlipped = null, decor = null, intro = false } = {}) {
   box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
   const THREE = await loadThree();
   if (!THREE) return mountFlat(box, { pieces, guest, onPick, sealed, flipId, onFlipped });
   const H = makeHost(THREE, box), { camera } = H;
-  H.ground = () => new THREE.Vector3(0, 0, 0).project(camera).y;   // 병 바닥 높이에 배경 땅선을 맞춘다
   const jar = buildJar(THREE, { pieces, full, guest, sealed, flipId, onFlipped, decor }, H);
   H.scene.add(jar.group); H.jars.push(jar);
   H.frame = () => {
@@ -280,13 +311,16 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
     H.dispose(); flat = await mountFlat(box, { pieces: all, guest, onPick, sealed: (p) => sealed?.(p) && p.id !== flipId });
   });
   const sp = spinner(THREE, H);
-  el.addEventListener('pointerdown', (e) => { try { el.setPointerCapture(e.pointerId); } catch {} sp.down(e, jar); H.poke(); });
+  el.addEventListener('pointerdown', (e) => { H.poke(); if (jar.away) { e.preventDefault(); return bringIt(); } try { el.setPointerCapture(e.pointerId); } catch {} sp.down(e, jar); });
   el.addEventListener('pointermove', (e) => sp.move(e, box));
   const up = (e) => sp.up(e, onPick);
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   if (nudge) jar.nudge();
   H.fit();
   H.setBackdrop(decor?.bg); H.poke();
+  jar.relayout = () => H.placeAway(jar, 0, 0, 0, 1);
+  const bringIt = () => { box.querySelector('.hint.away')?.remove(); H.bring(jar); };
+  if (intro && decor?.bg && !reduced()) { jar.away = 1; jar.relayout(); box.insertAdjacentHTML('beforeend', '<div class="hint away">병을 누르면 앞으로 꺼내요</div>'); }
   jar.flipNow();
   return {
     drop: (p, o) => (flat ? flat.drop(p, o) : jar.drop(p, o)),
@@ -300,7 +334,7 @@ export async function mountJar(box, { pieces = [], full = false, guest = false, 
 // 원형 테이블: 친구들 병이 둥근 테이블 둘레에 놓이고, 가운데 병이 크게·양옆 병이 작게 걸쳐 보인다.
 // 테이블(병 바깥)을 옆으로 밀면 테이블이 돌아 옆 친구 병이 앞으로 온다(일기 책장과 같은 손맛). 가운데 병 몸통을 밀면 그 병만 돈다.
 // items: [{ code, pieces, guest, sealed, flipId, onFlipped }]. 친구 셋 이상이면 끝없이 돈다.
-export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge = false }) {
+export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge = false, intro = false }) {
   box.innerHTML = '<div class="loading">병 꺼내는 중…</div>';
   const THREE = await loadThree();
   const n = items.length;
@@ -315,7 +349,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   }
   const H = makeHost(THREE, box), { camera } = H, el = H.renderer.domElement;
   const wrap = n >= 3, R = 3.3, A = .7;
-  H.ground = () => new THREE.Vector3(0, 0, -2 * R - 1.5).project(camera).y;   // 테이블 먼 가장자리에 배경 땅선을 맞춘다
+  H.zFront = -2 * R - 1.6;   // 배경 장면은 테이블 먼 가장자리 뒤에서 시작
   const mod = (k) => ((k % n) + n) % n;
   let pos = index, target = index, sliding = false;
   const jars = new Array(n).fill(null);
@@ -334,16 +368,16 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
       if (ad > 1.55) { if (jars[i]) jars[i].group.visible = false; continue; }
       const j = ensure(i), th = d * A;
       j.group.visible = true;
-      j.group.position.set(R * Math.sin(th), 0, R * (Math.cos(th) - 1));
-      j.group.rotation.y = th;
-      j.group.scale.setScalar(1 - .2 * Math.min(ad, 1));
+      j.relayout = () => { const d2 = rel(i), th2 = d2 * A; H.placeAway(j, R * Math.sin(th2), 0, R * (Math.cos(th2) - 1), 1 - .2 * Math.min(Math.abs(d2), 1)); };
+      j.group.rotation.y = th; j.relayout();
     }
     top.rotation.z = pos * A;
   }
   H.frame = () => {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const d = Math.max(3.9 / 2 / t, 1.48 / (t * camera.aspect));
-    camera.position.set(0, 1.4 + d * .42, d); camera.lookAt(0, 1.15, -.4);
+    const k = H.bd ? H.bd.k : 0;
+    camera.position.set(0, 1.4 + d * (.42 - .17 * k), d); camera.lookAt(0, 1.15 + .5 * k, -.4);
   };
   function settle() {
     const k = mod(Math.round(pos));
@@ -363,12 +397,16 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
   const slotPx = () => Math.max(60, proj(R * Math.sin(A), 1.4, R * (Math.cos(A) - 1)).x - proj(0, 1.4, 0).x);
   const onCenter = (e) => { const l = proj(-1.05, 1.5, 0), r = proj(1.05, 1.5, 0), t = proj(0, 3.05, 0), b = proj(0, 0, 1.1); return e.clientX > l.x && e.clientX < r.x && e.clientY > t.y && e.clientY < b.y; };
   const sp = spinner(THREE, H);
-  let mode = null, sx = 0, lx = 0, lt = 0, t0 = 0, p0 = 0, vx = 0, moved = 0;
+  // 장면 속에 앉아 있던 병은 다른 병으로 넘기면 제자리로 돌려놓는다
+  const homeAway = () => { box.querySelector('.hint.away')?.remove(); const aj = jars[active]; if (aj?.away) { aj.away = 0; aj.relayout(); } };
+  let dimmed = false, mode = null, sx = 0, lx = 0, lt = 0, t0 = 0, p0 = 0, vx = 0, moved = 0;
   el.addEventListener('pointerdown', (e) => {
-    try { el.setPointerCapture(e.pointerId); } catch {}
     H.poke();
+    const aj = jars[active];
+    if (aj?.away && !sliding && pos === target) { box.querySelector('.hint.away')?.remove(); mode = null; return H.bring(aj); }
+    try { el.setPointerCapture(e.pointerId); } catch {}
     if (!sliding && pos === target && onCenter(e)) { mode = 'spin'; return sp.down(e, ensure(active)); }
-    mode = 'slide'; sliding = true; p0 = pos; sx = lx = e.clientX; lt = t0 = performance.now(); vx = 0; moved = 0; H.wake();
+    mode = 'slide'; sliding = true; dimmed = false; p0 = pos; sx = lx = e.clientX; lt = t0 = performance.now(); vx = 0; moved = 0; H.wake();
   });
   el.addEventListener('pointermove', (e) => {
     if (mode === 'spin') return sp.move(e, box);
@@ -378,7 +416,7 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
     let np = p0 - (e.clientX - sx) / slotPx();
     if (!wrap) { if (np < 0) np *= .3; if (np > n - 1) np = n - 1 + (np - n + 1) * .3; }   // 끝에서는 고무줄처럼
     pos = np; layout();
-    if (moved > 8) box.querySelector('.hint:not(.empty)')?.style.setProperty('opacity', '0');
+    if (moved > 8) { box.querySelector('.hint:not(.empty)')?.style.setProperty('opacity', '0'); if (!dimmed) { dimmed = true; H.dimBackdrop(); homeAway(); } }
     H.wake();
   });
   const up = (e) => {
@@ -404,10 +442,11 @@ export async function mountTable(box, { items, index = 0, onFocus, onPick, nudge
 
   layout(); H.fit();
   H.setBackdrop(items[active].decor?.bg); H.poke();
+  if (intro && items[active].decor?.bg && !reduced()) { const aj = ensure(active); aj.away = 1; aj.relayout(); box.insertAdjacentHTML('beforeend', '<div class="hint away">병을 누르면 테이블로 꺼내요</div>'); }
   if (nudge) ensure(active).nudge();
   return {
     // 옆 병으로(이름 줄을 눌렀을 때): 가까운 쪽으로 돈다
-    focus(k) { const d = wrap ? mod(k - Math.round(pos) + n / 2) - n / 2 : k - Math.round(pos); target = Math.round(pos) + Math.round(d); if (target === pos) settle(); H.wake(); },
+    focus(k) { H.dimBackdrop(); homeAway(); const d = wrap ? mod(k - Math.round(pos) + n / 2) - n / 2 : k - Math.round(pos); target = Math.round(pos) + Math.round(d); if (target === pos) settle(); H.wake(); },
     setPieces(k, ps) { items[k].pieces = ps; if (jars[k]) jars[k].setPieces(ps); },
     setDecor(k, d) { items[k].decor = d; if (jars[k]) jars[k].setDecor(d); if (k === active) { H.setBackdrop(d?.bg); H.poke(); } },
     drop: (p, o) => ensure(active).drop(p, o),
