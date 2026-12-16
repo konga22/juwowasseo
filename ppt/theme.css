@@ -7,10 +7,10 @@
 }
 h1, h2, .mark, .rows .k, .two .side h3, .flow span { font-family: var(--font-d); font-weight: 400; }
 .lead, .rows .v, .two .side p { font-weight: 400; }
-/* 표지 그림: 유리병 하나와 그 안에 기댄 폴라로이드 조각 셋(앱의 병 모양, 깎은 모서리) */
+/* 표지 그림: 앱 3D 병과 같은 10각 로우폴리 유리병(뒷면 → 조각 셋 → 앞면·마개 순서로 겹침) */
 .motif { aspect-ratio: 4 / 5; position: relative; }
-.motif .jar { position: absolute; left: 18%; right: 18%; top: 14%; bottom: 4%; background: rgba(214, 233, 225, .55); border: 3px solid #9FB2AD; clip-path: polygon(9% 0, 91% 0, 100% 7%, 100% 93%, 91% 100%, 9% 100%, 0 93%, 0 7%); }
-.motif .neck { position: absolute; left: 30%; right: 30%; top: 5%; height: 10%; background: #D8B48A; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
+.motif .jb, .motif .jf { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.motif .jf { z-index: 2; pointer-events: none; }
 .motif .pc { position: absolute; width: 25%; background: #fff; padding: 2.5% 2.5% 7%; box-shadow: 0 3px 10px rgba(43, 35, 38, .15); }
 .motif .pc i { display: block; aspect-ratio: 1; background: linear-gradient(150deg, #E8DCCB, #C9B7A3); }
 .motif .pc em { position: absolute; left: 8%; bottom: 0; line-height: 1.4; font-family: var(--hand); font-style: normal; font-size: clamp(10px, .85vw, 16px); color: var(--ink); white-space: nowrap; }

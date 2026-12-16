@@ -8,7 +8,7 @@ export const SLIDES = [
     <p class="sub">너 생각나서 주워 왔어</p>
     <p class="lead">길에서 친구 생각이 난 물건을 찍어 한 줄을 적고, 친구의 유리병에 쏙 넣는 웹앱. 12장이 차면 그 친구가 채워 준 한 병이 된다.</p>
     <p class="by">김민상 · 2026년 12월</p></div>
-    <div class="motif" aria-hidden="true"><span class="neck"></span><div class="jar"></div><div class="pc p1"><i></i><em>너 이거 좋아하잖아</em></div><div class="pc p2"><i></i><em>편의점 신상</em></div><div class="pc p3"><i></i><em>누군가</em></div></div>` },
+    <div class="motif" aria-hidden="true"><img class="jb" src="jar-back.svg" alt=""><div class="pc p1"><i></i><em>너 이거 좋아하잖아</em></div><div class="pc p2"><i></i><em>편의점 신상</em></div><div class="pc p3"><i></i><em>누군가</em></div><img class="jf" src="jar-front.svg" alt=""></div>` },
 
   { tag: '사용자의 불편', html: `
     <h2>“이거 보니까 너 생각났어”는<br>보내기엔 사소하고, 안 보내면 사라진다</h2>
