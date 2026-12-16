@@ -60,7 +60,7 @@ export async function decorRoute(view, q) {
     const cur = setOf(d);
     if (tab === 'set') R.innerHTML = SETS.map((s) => {
       const all = ids(s.decor), full = sumPrice(all), have = all.every((k) => st.owns(k));
-      return `<button class="row set${cur && cur.id === s.id ? ' on' : ''}" data-set="${s.id}"><span class="sws">${all.slice(0, 4).map((k) => `<i class="sw" style="background:${SW[k]}"></i>`).join('')}</span><span class="t"><b>${s.name}</b><small>${all.map((k) => ITEMS[k].name).join(' · ')}</small></span><span class="p">${have ? '<em>가짐</em>' : `<s>${full}P</s>${s.price}P`}</span></button>`;
+      return `<button class="row set${cur && cur.id === s.id ? ' on' : ''}" data-set="${s.id}"><img class="setimg" src="img/sets/${s.id}.jpg" alt="" width="52" height="52" loading="lazy"><span class="t"><b>${s.name}</b><small>${all.map((k) => ITEMS[k].name).join(' · ')}</small></span><span class="p">${have ? '<em>가짐</em>' : `<s>${full}P</s>${s.price}P`}</span></button>`;
     }).join('') + '<p class="more">옥상 별밤·노을 바닷가·비 오는 카페 창문은 다음 달에 나와요</p>';
     else if (tab === 'bg') R.innerHTML = ['sun', 'ruin', 'snow'].map((k) => row(k, d.bg === k)).join('');
     else if (tab === 'thing') R.innerHTML = '<p class="cap">바닥은 하나만</p>' + ['moss', 'pebble', 'sand'].map((k) => row(k, d.floor === k)).join('') + '<p class="cap">소품은 여러 개</p>' + ['mush', 'fern', 'cactus', 'crystal', 'hut', 'tent', 'fly'].map((k) => row(k, d.things?.includes(k))).join('');
